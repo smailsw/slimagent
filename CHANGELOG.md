@@ -2,7 +2,7 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-19
 
 ### Added
 - TOON baselines in the benchmark, using the official `toon-format` 1.2.0 encoder and the prompt its guide recommends: `toon_ids` (TOON in, keys out) and `toon_pointer` (TOON with SlimAgent's ID stripping and pointer output). With the CSV change below, SlimAgent bills 42-47% fewer tokens than TOON and 13-18% fewer than TOON with pointer IDs (see the methodology).
@@ -26,4 +26,5 @@ First public release. Distribution name `slimagent-py`, import name `slimagent`.
 - A reproducible benchmark (`benchmarks/`, standard library only) with results for `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gpt-6-luna` and `gpt-6.1-terra`.
 - 148 tests on Python 3.9-3.14, including an offline `tiktoken` token-regression suite and tests of the benchmark harness itself.
 
+[0.2.0]: https://github.com/smailsw/slimagent/releases/tag/v0.2.0
 [0.1.0]: https://github.com/smailsw/slimagent/releases/tag/v0.1.0
