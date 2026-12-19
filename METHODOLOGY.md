@@ -148,7 +148,7 @@ Three local models on a consumer GPU, through Ollama 0.40.16: `gemma4:12b` (thin
 
 Weak spots, in the order they were found:
 
-- **`gemma4:12b`, `log_triage`, `slimagent`: 0/3 exact (F1 0.94).** It misses the same two rows every trial (`_id` 22 and 25). Both are `info`-level rows that match only through the "`latency_ms` above 2000" clause, a field most rows don't have. The `logfmt` encoding of those rows was checked and is correct. `gemini-3.5-flash-lite` missed the same two rows in the cloud run. `toon_pointer` got them (3/3).
+- **`gemma4:12b`, `log_triage`, `slimagent`: 0/3 exact (F1 0.94).** It misses the same two rows every trial (`_id` 22 and 25). Both are `info`-level rows that match only through the "`latency_ms` above 2000" clause, a field most rows don't have. The `logfmt` encoding of those rows was checked and is correct. `gemini-3.5-flash-lite` missed the same two rows in the cloud run. `toon_pointer` got them (3/3). A follow-up on three log datasets ([roadmap C5](ROADMAP.md)) found no alternative sparse layout that reliably recovers these rows.
 - **`gpt-oss:20b`, `log_triage`:** `slimagent` F1 0.72 (0/3 exact; the replies degenerated into counting 271..300, a looping failure), `toon_pointer` 0.82, minified JSON 0.00 (3 parse failures).
 - **`qwen3.8:27b`, `orders_nested` (`min_js`), `slimagent`: 0/3 exact (F1 0.80).** One extra row in every trial, no misses. `toon_pointer` was 3/3.
 - **`gpt-oss:20b`, `service_graph`:** `slimagent` and `toon_pointer` each returned one or two extra edges (F1 0.94-0.97).

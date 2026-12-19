@@ -7,6 +7,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ### Added
 - Ollama provider for the benchmark (`--provider ollama`), for local models with no API key. It sets `num_ctx` explicitly and marks a call invalid, instead of silently truncating, when the prompt or the reply reaches the context limit. Trials run in an interleaved, seeded order after a discarded warm-up call, so Ollama's prompt cache can't flatter repeated prompts. It records prefill, decode and load time per call.
 - Local results for `gemma4:12b`, `gpt-oss:20b` and `qwen3.8:27b`: about 44% fewer input tokens and about half the prefill time vs minified JSON, with some accuracy weak spots (see the methodology).
+- Experiment C5 (`benchmarks/experiments/c5_sparse_layout.py`): five layouts for sparse rows, tested on local models. The result was mixed: no layout reliably fixed the rows small models miss, so the encoding is unchanged. Details are in the roadmap.
 
 ## [0.2.0] - 2026-12-19
 

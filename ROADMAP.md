@@ -88,6 +88,17 @@ On sparse logs, small models skip rows that match only through a trailing sparse
 - *Hypothesis:* in `logfmt`, a field present on few rows is easy to overlook. One field per line, or a fixed key order with empty slots, may recover those rows. The extra tokens may or may not be worth it.
 - *Test:* both layouts vs `logfmt` on the sparse task, across the local models.
 - *Cost:* local runs, no API cost.
+- *Result (2026-12-19), mixed, no library change.* Five layouts on three sparse log datasets (seeds 7, 11, 23), 3 trials each, on `gemma4:12b` and `gpt-oss:20b`. Script: `benchmarks/experiments/c5_sparse_layout.py`; raw data in `benchmarks/results/experiments/c5/`.
+
+  | Layout | gemma tokens | gemma exact/9 · F1 | gpt-oss tokens | gpt-oss exact/9 · F1 |
+  | :--- | ---: | ---: | ---: | ---: |
+  | `logfmt` (current) | 5,834 | 3 · 0.842 | 4,409 | 0 · 0.711 |
+  | `logfmt`, fixed keys + empty slots | 6,774 | 3 · 0.972 | 5,058 | 0 · 0.684 |
+  | one field per line | 6,439 | 0 · 0.938 | 4,863 | 0 · 0.442 |
+  | `csv` | 4,490 | 0 · 0.791 | 3,315 | 0 · 0.559 |
+  | TOON + pointers | 7,543 | 3 · 0.961 | 6,122 | 4 · 0.762 |
+
+  Fixed-key `logfmt` raised gemma's F1 but not its exact score. It fixed seed 7 and broke seed 11, and it did slightly worse on gpt-oss. That is not a reliable fix for 16% more tokens, so `pack()` keeps plain `logfmt`. TOON was the most accurate layout on both models, at 29–39% more tokens. Next step: test whether restating the filter rule as a per-row hint does better than changing the layout.
 
 ## Track D: where agents actually spend tokens
 
