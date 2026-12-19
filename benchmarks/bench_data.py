@@ -71,7 +71,7 @@ def users(rng: random.Random, n: int = 100) -> Dataset:
         truth,
         "uuid",
         lambda r: r["uuid"],
-        "constructor",
+        "csv",
     )
 
 
@@ -135,7 +135,7 @@ def service_graph(rng: random.Random, n: int = 60) -> Dataset:
         truth,
         "[from, to]",
         lambda r: (r["from"], r["to"]),
-        "arrow_graph",
+        "csv",
     )
 
 
@@ -194,7 +194,7 @@ def products(rng: random.Random, n: int = 50) -> Dataset:
         truth,
         "sku",
         lambda r: r["sku"],
-        "constructor",
+        "csv",
     )
 
 

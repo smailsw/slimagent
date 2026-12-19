@@ -8,6 +8,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import warnings
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -18,6 +19,7 @@ DEFAULT_DROP_KEYS = ("uuid", "guid")
 
 # A bare value must not be readable as a different type, nor split by the dialect's delimiters.
 _QUOTE_TRIGGERS = frozenset(' =",:{}[]()')
+_CSV_QUOTE_TRIGGERS = frozenset(',"\n\r')
 _LITERAL_LOOKALIKE = re.compile(
     r"(?i:true|false|null|none|nan|-?inf(inity)?)"
     r"|[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?"
@@ -52,15 +54,26 @@ def _format_key(key: Any) -> str:
     return k if _BARE_KEY.fullmatch(k) else json.dumps(k, ensure_ascii=False)
 
 
-def encode_constructor(items: list[dict[str, Any]], name: str = "Item") -> str:
+def _csv_cell(val: Any) -> str:
+    """RFC 4180 field. None is an empty field; an empty or type look-alike string is quoted."""
+    if val is None:
+        return ""
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, (int, float)):
+        return str(val)
+    s = str(val)
+    if not s or s != s.strip() or any(c in _CSV_QUOTE_TRIGGERS for c in s) or _LITERAL_LOOKALIKE.fullmatch(s):
+        return '"' + s.replace('"', '""') + '"'
+    return s
+
+
+def encode_csv(items: list[dict[str, Any]]) -> str:
     if not items:
         return ""
     keys = list(dict.fromkeys(k for item in items for k in item.keys()))
-    header = f"# Schema: {name}({', '.join(_format_key(k) for k in keys)})"
-    lines = [header]
-    for item in items:
-        vals = [_format_val(item.get(k)) if item.get(k) is not None else "" for k in keys]
-        lines.append(f"{name}({', '.join(vals)})")
+    lines = [",".join(_csv_cell(str(k)) for k in keys)]
+    lines.extend(",".join(_csv_cell(item.get(k)) for k in keys) for item in items)
     return "\n".join(lines)
 
 
@@ -130,13 +143,12 @@ def detect_dialect(payload: Any, prev_payload: Any = None) -> str:
         if not all_keys:
             return "minified_json"
 
-        if {"source", "target"}.issubset(all_keys) or {"from", "to"}.issubset(all_keys):
-            return "arrow_graph"
-
         avg_coverage = sum(len(item) for item in sample) / (len(sample) * len(all_keys))
         is_flat = all(not isinstance(v, (dict, list)) for item in sample for v in item.values())
         if is_flat and avg_coverage >= 0.8:
-            return "constructor"
+            return "csv"
+        if {"source", "target"}.issubset(all_keys) or {"from", "to"}.issubset(all_keys):
+            return "arrow_graph"
         if is_flat:
             return "logfmt"
         return "min_js"
@@ -237,7 +249,7 @@ def _alias_rows(
 def pack(
     payload: Any,
     *,
-    name: str = "Item",
+    name: str | None = None,
     prev_payload: Any = None,
     alias_ids: bool = True,
     drop_keys: Iterable[str] = DEFAULT_DROP_KEYS,
@@ -252,7 +264,15 @@ def pack(
     holds a unique UUID there. Originals come back through `rehydrate`. `measure` sizes the
     encoded text for the zero-regression guardrail: pass a tokenizer's counter
     (e.g. `lambda s: len(enc.encode(s))`) to compare in tokens instead of characters.
+    `name` is deprecated and ignored: it named rows in the former `constructor` format.
     """
+    if name is not None:
+        warnings.warn(
+            "pack(name=...) is ignored and will be removed: uniform rows are now sent as CSV, "
+            "which has no row name.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
     id_map: dict[str, Any] = {}
     id_key = "_id"
     working_data = payload
@@ -271,8 +291,8 @@ def pack(
 
     if dialect == "unified_diff":
         encoded = encode_unified_diff(prev_payload, payload)
-    elif dialect == "constructor":
-        encoded = encode_constructor(working_data, name=name)
+    elif dialect == "csv":
+        encoded = encode_csv(working_data)
     elif dialect == "logfmt":
         encoded = encode_logfmt(working_data)
     elif dialect == "arrow_graph":

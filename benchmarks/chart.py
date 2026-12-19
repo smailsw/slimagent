@@ -106,22 +106,27 @@ def halftone_defs(pid: str, color: str, cell: float = 10, dot: float = 3.2) -> s
 def stamp(
     cx: float, cy: float, r: float, ring: str, big: str, small: str, color: str, angle: float, blend: bool
 ) -> str:
-    """A rubber-stamp roundel: ring text fitted to the circle, a figure in the middle, slightly rotated."""
+    """A rubber-stamp roundel: ring text with a gap where it starts/ends, a figure over a small label."""
     pid = f"stamp{int(cx)}{int(cy)}"
     style = ' style="mix-blend-mode:multiply"' if blend else ""
+    fs = r * 0.27
+    outer, inner = r + fs * 0.78 + 4, r - 5
+    circ = 2 * 3.14159 * r
+    gap = fs * 3.4  # clear space where the ring text starts and ends, centred on the 9 o'clock point
     return (
         f'<g transform="rotate({angle} {cx} {cy})"{style} opacity="0.9">'
         f'<path id="{pid}" d="M{cx - r},{cy} a{r},{r} 0 1 1 {2 * r},0 a{r},{r} 0 1 1 -{2 * r},0" '
         'fill="none"/>'
-        f'<circle cx="{cx}" cy="{cy}" r="{r + 10}" fill="none" stroke="{color}" stroke-width="2"/>'
-        f'<circle cx="{cx}" cy="{cy}" r="{r - 8}" fill="none" stroke="{color}" stroke-width="1"/>'
-        f'<text font-family="{SANS}" font-size="8.6" font-weight="700" fill="{color}" dy="3">'
-        f'<textPath href="#{pid}" textLength="{2 * 3.14159 * r - 6:.1f}" lengthAdjust="spacing">'
-        f"{escape(ring)}</textPath></text>"
-        f'<text x="{cx}" y="{cy + 1}" font-family="{SERIF}" font-size="{r * 0.56:.1f}" font-style="italic" '
-        f'font-weight="700" fill="{color}" text-anchor="middle">{escape(big)}</text>'
-        f'<text x="{cx}" y="{cy + r * 0.5 + 1:.1f}" font-family="{SANS}" font-size="6.8" font-weight="700" '
-        f'letter-spacing="1" fill="{color}" text-anchor="middle">{escape(small)}</text></g>'
+        f'<circle cx="{cx}" cy="{cy}" r="{outer:.1f}" fill="none" stroke="{color}" stroke-width="2.4"/>'
+        f'<circle cx="{cx}" cy="{cy}" r="{inner:.1f}" fill="none" stroke="{color}" stroke-width="1.2"/>'
+        f'<text font-family="{SANS}" font-size="{fs:.1f}" font-weight="700" fill="{color}">'
+        f'<textPath href="#{pid}" startOffset="{gap / 2:.1f}" textLength="{circ - gap:.1f}" '
+        f'lengthAdjust="spacing">{escape(ring)}</textPath></text>'
+        f'<text x="{cx}" y="{cy - 1:.1f}" font-family="{SERIF}" font-size="{inner * 0.6:.1f}" '
+        f'font-style="italic" font-weight="700" fill="{color}" text-anchor="middle">{escape(big)}</text>'
+        f'<text x="{cx}" y="{cy + inner * 0.5:.1f}" font-family="{SANS}" font-size="{fs * 0.9:.1f}" '
+        f'font-weight="700" letter-spacing="0.6" fill="{color}" text-anchor="middle">'
+        f"{escape(small)}</text></g>"
     )
 
 
@@ -201,11 +206,11 @@ def bar(x: float, y: float, w: float, h: float, fill: str) -> str:
 
 
 def render_chart(data: dict[str, dict[str, float]], t: dict[str, object], models: int, calls: int) -> str:
-    width, left, right, top = 880, 190, 64, 118
-    bar_h, bar_gap, group_gap = 15, 2, 24
+    width, left, right, top = 880, 214, 64, 188
+    bar_h, bar_gap, group_gap = 21, 3, 32
     plot_w = width - left - right
     group_h = len(SERIES) * bar_h + (len(SERIES) - 1) * bar_gap
-    height = top + len(data) * (group_h + group_gap) - group_gap + 78
+    height = top + len(data) * (group_h + group_gap) - group_gap + 108
     colors: list[str] = t["series"]  # type: ignore[assignment]
 
     out = [
@@ -217,17 +222,18 @@ def render_chart(data: dict[str, dict[str, float]], t: dict[str, object], models
         f'<rect width="{width}" height="{height}" rx="14" fill="{t["surface"]}"/>',
         f'<text x="28" y="44" font-family="{SERIF}" font-size="25" font-weight="700" fill="{t["ink"]}">'
         "Billed tokens per task round, relative to pretty JSON</text>",
-        f'<text x="28" y="68" font-size="13" fill="{t["ink2"]}">'
-        "Input + output + thinking tokens · lower is better · every answer checked against ground "
-        "truth</text>",
+        f'<text x="28" y="76" font-size="16.5" fill="{t["ink2"]}">'
+        "Input + output + thinking tokens · lower is better</text>",
+        f'<text x="28" y="100" font-size="16.5" fill="{t["ink2"]}">'
+        "Every answer checked against ground truth</text>",
     ]
     lx = 28
     for (_, label), color in zip(SERIES, colors):
-        out.append(f'<rect x="{lx}" y="86" width="12" height="12" rx="3" fill="{color}"/>')
-        out.append(f'<text x="{lx + 18}" y="96" font-size="12.5" fill="{t["ink2"]}">{escape(label)}</text>')
-        lx += 34 + len(label) * 6.9
+        out.append(f'<rect x="{lx}" y="130" width="15" height="15" rx="3" fill="{color}"/>')
+        out.append(f'<text x="{lx + 22}" y="143" font-size="15.5" fill="{t["ink2"]}">{escape(label)}</text>')
+        lx += 40 + len(label) * 8.1
 
-    plot_bottom = height - 58
+    plot_bottom = height - 88
     for pct in (0, 25, 50, 75, 100):
         x = left + plot_w * pct / 100
         out.append(
@@ -235,14 +241,14 @@ def render_chart(data: dict[str, dict[str, float]], t: dict[str, object], models
             f'stroke="{t["axis"] if pct == 0 else t["grid"]}" stroke-width="1"/>'
         )
         out.append(
-            f'<text x="{x}" y="{plot_bottom + 18}" font-size="11.5" fill="{t["ink2"]}" '
+            f'<text x="{x}" y="{plot_bottom + 23}" font-size="14.5" fill="{t["ink2"]}" '
             f'text-anchor="middle">{pct}%</text>'
         )
 
     y = top
     for model, share in data.items():
         out.append(
-            f'<text x="{left - 14}" y="{y + group_h / 2 + 5}" font-size="13.5" font-weight="600" '
+            f'<text x="{left - 14}" y="{y + group_h / 2 + 6}" font-size="16.5" font-weight="600" '
             f'fill="{t["ink"]}" text-anchor="end">{escape(model)}</text>'
         )
         for (key, _), color in zip(SERIES, colors):
@@ -250,33 +256,38 @@ def render_chart(data: dict[str, dict[str, float]], t: dict[str, object], models
             out.append(bar(left + 1, y, w - 1, bar_h, color))
             strong = key == "slimagent"
             out.append(
-                f'<text x="{left + w + 8}" y="{y + bar_h - 3.5}" font-size="12" '
+                f'<text x="{left + w + 8}" y="{y + bar_h - 4.5}" font-size="15" '
                 f'font-weight="{700 if strong else 400}" fill="{t["ink"] if strong else t["ink2"]}">'
                 f"{share[key]:.0%}</text>"
             )
             y += bar_h + bar_gap
         y += group_gap - bar_gap
 
-    out.append(
-        f'<text x="28" y="{height - 16}" font-size="11.5" fill="{t["ink2"]}">'
-        f"5 filtering tasks × 3 trials × {models} models · real API usage · TOON: official toon-format "
-        "1.2.0, "
-        "prompted per its guide · data: benchmarks/results/</text>"
+    out.extend(
+        [
+            f'<text x="28" y="{height - 40}" font-size="13.5" fill="{t["ink2"]}">'
+            f"5 filtering tasks × 3 trials × {models} models · real API usage · "
+            "data: benchmarks/results/</text>",
+            f'<text x="28" y="{height - 19}" font-size="13.5" fill="{t["ink2"]}">'
+            "TOON: official toon-format 1.2.0, prompted per its guide</text>",
+        ]
     )
     # Editorial note beside the last SlimAgent bar; the toon_pointer pipeline backs it.
     last = data[list(data)[-1]]["slimagent"]
-    ny, nx = y - group_gap - bar_h / 2 + 4, left + plot_w * last + 84
+    ny, nx = y - group_gap - bar_h / 2 + 4, left + plot_w * last + 96
     out.append(
         f'<path d="M{nx - 6},{ny - 4} c-14,-6 -24,-4 -30,2" fill="none" stroke="{t["ink2"]}" '
         f'stroke-width="1.3" stroke-linecap="round"/>'
         f'<path d="M{nx - 40},{ny - 6} l6,5 l-1,-7" fill="none" stroke="{t["ink2"]}" stroke-width="1.3" '
         'stroke-linecap="round" stroke-linejoin="round"/>'
-        f'<text x="{nx}" y="{ny}" font-family="{SERIF}" font-size="13" font-style="italic" fill="{t["ink"]}">'
-        "most of the gap: no UUIDs sent, replies are row numbers</text>"
+        f'<text x="{nx}" y="{ny - 5}" font-family="{SERIF}" font-size="16" font-style="italic" '
+        f'fill="{t["ink"]}">most of the gap: no UUIDs sent,</text>'
+        f'<text x="{nx}" y="{ny + 15}" font-family="{SERIF}" font-size="16" font-style="italic" '
+        f'fill="{t["ink"]}">replies are row numbers</text>'
     )
     light = t["surface"] == THEMES["light"]["surface"]
     out.append(
-        stamp(width - 72, 62, 30, "MEASURED · NOT CLAIMED · ", str(calls), "API CALLS", colors[3], -8, light)
+        stamp(width - 88, 76, 48, "MEASURED · NOT CLAIMED", str(calls), "API CALLS", colors[3], -8, light)
     )
     out.append(grain_layer(width, height, t["grain"]))  # type: ignore[arg-type]
     out.append("</svg>")
@@ -308,19 +319,23 @@ def render_banner(tagline: str, subline: str) -> str:
             wordmark(232, 196, 104),
             f'<text x="238" y="256" font-family="{SANS}" font-size="29" font-weight="600" fill="{INK}">'
             f"{escape(tagline)}</text>",
-            f'<text x="239" y="292" font-family="{SANS}" font-size="16" '
+            f'<text x="239" y="292" font-family="{SANS}" font-size="19.5" '
             f'fill="{INK2}">{escape(subline)}</text>',
-            f'<text x="239" y="350" font-family="{MONO}" font-size="16" fill="{INK}">pip install '
+            f'<text x="239" y="352" font-family="{MONO}" font-size="20" fill="{INK}">pip install '
             "slimagent-py</text>",
-            wavy_underline(239, 360, 224, RISO_GREEN),
-            json_specimen(866, 70, SPECIMEN, 13),
-            falling_punctuation(870, 140, 1250, 300, 34, seed=11),
-            f'<text x="866" y="346" font-family="{MONO}" font-size="15" font-weight="700" fill="{INK}">'
-            'User(2, "Omar Haddad", suspended, pro)</text>',
-            wavy_underline(866, 356, 336, RISO_GREEN),
-            f'<text x="866" y="384" font-family="{SANS}" font-size="12.5" fill="{INK2}">'
+            wavy_underline(239, 364, 288, RISO_GREEN),
+            json_specimen(866, 70, SPECIMEN, 16),
+            falling_punctuation(870, 150, 1250, 262, 34, seed=11),
+            f'<text x="866" y="306" font-family="{MONO}" font-size="15" fill="{INK2}">'
+            "_id,name,status,plan</text>",
+            f'<text x="866" y="327" font-family="{MONO}" font-size="17" font-weight="700" fill="{INK}">'
+            "2,Omar Haddad,suspended,pro</text>",
+            wavy_underline(866, 338, 280, RISO_GREEN),
+            f'<text x="866" y="368" font-family="{SANS}" font-size="16.5" fill="{INK2}">'
             'what the model reads · it answers <tspan font-family="' + MONO + '" fill="' + INK + '">2</tspan>'
-            " · you get the full record back</text>",
+            "</text>",
+            f'<text x="866" y="392" font-family="{SANS}" font-size="16.5" fill="{INK2}">'
+            "you get the full record back</text>",
             grain_layer(w, h, 0.2),
             "</svg>",
         ]
@@ -328,6 +343,8 @@ def render_banner(tagline: str, subline: str) -> str:
 
 
 def render_social(tagline: str, subline: str, avg: dict[str, float], models: int) -> str:
+    sub1, _, sub2 = subline.partition(". ")
+    sub1 += "."
     w, h = 1280, 640
     colors = THEMES["light"]["series"]
     labels = {"pretty_json_objects": "Pretty JSON", "minified_json_ids": "Minified", "toon_ids": "TOON"}
@@ -339,44 +356,45 @@ def render_social(tagline: str, subline: str, avg: dict[str, float], models: int
         f'<text x="-150" y="600" font-family="{SERIF}" font-size="800" fill="url(#ht)" '
         f'opacity="0.85">{{</text>',
         wordmark(112, 262, 122),
-        f'<text x="118" y="334" font-family="{SANS}" font-size="37" font-weight="600" fill="{INK}">'
+        f'<text x="118" y="332" font-family="{SANS}" font-size="38" font-weight="600" fill="{INK}">'
         f"{escape(tagline)}</text>",
-        f'<text x="119" y="376" font-family="{SANS}" font-size="20" fill="{INK2}">{escape(subline)}</text>',
-        json_specimen(120, 432, ['{"uuid":"3f2b9c1e-8a4d…","name":"Omar Haddad","status":"suspended"}'], 14),
-        f'<text x="120" y="470" font-family="{MONO}" font-size="16" font-weight="700" fill="{INK}">'
-        'User(2, "Omar Haddad", suspended)<tspan font-family="'
+        f'<text x="119" y="376" font-family="{SANS}" font-size="25" fill="{INK2}">{escape(sub1)}</text>',
+        f'<text x="119" y="408" font-family="{SANS}" font-size="25" fill="{INK2}">{escape(sub2)}</text>',
+        json_specimen(120, 462, ['{"uuid":"3f2b9c1e-8a4d…","name":"Omar Haddad","status":"suspended"}'], 17),
+        f'<text x="120" y="500" font-family="{MONO}" font-size="19" font-weight="700" fill="{INK}">'
+        '2,Omar Haddad,suspended<tspan font-family="'
         + SANS
         + '" font-weight="400" fill="'
         + INK2
-        + '" font-size="14">   what the model reads</tspan></text>',
-        f'<text x="119" y="540" font-family="{MONO}" font-size="22" font-weight="700" fill="{INK}">'
+        + '" font-size="18" dx="14">what the model reads (CSV)</tspan></text>',
+        f'<text x="119" y="552" font-family="{MONO}" font-size="26" font-weight="700" fill="{INK}">'
         "github.com/smailsw/slimagent</text>",
-        wavy_underline(119, 554, 364, RISO_GREEN),
-        f'<text x="119" y="590" font-family="{MONO}" font-size="18" fill="{INK2}">pip install '
+        wavy_underline(119, 566, 434, RISO_GREEN),
+        f'<text x="119" y="606" font-family="{MONO}" font-size="22" fill="{INK2}">pip install '
         "slimagent-py</text>",
-        f'<text x="1030" y="118" font-family="{SERIF}" font-size="24" font-weight="700" fill="{INK}" '
+        f'<text x="1030" y="108" font-family="{SERIF}" font-size="28" font-weight="700" fill="{INK}" '
         'text-anchor="middle">Billed tokens per task</text>',
-        f'<text x="1030" y="144" font-family="{SANS}" font-size="15" fill="{INK2}" text-anchor="middle">'
+        f'<text x="1030" y="138" font-family="{SANS}" font-size="19" fill="{INK2}" text-anchor="middle">'
         f"relative to pretty JSON · average of {models} models</text>",
         f'<line x1="836" y1="470" x2="1224" y2="470" stroke="{INK}" stroke-width="1.5"/>',
     ]
     max_h = 270
     for i, ((key, _), color) in enumerate(zip(SERIES, colors)):
-        bh, x = max_h * avg[key], 852 + i * 94
+        bh, x = max_h * avg[key], 846 + i * 98
         strong = key == "slimagent"
         parts += [
             f'<rect x="{x}" y="{470 - bh:.1f}" width="72" height="{bh:.1f}" rx="5" fill="{color}"/>',
             f'<rect x="{x}" y="462" width="72" height="8" fill="{color}"/>',
-            f'<text x="{x + 36}" y="{458 - bh:.1f}" font-family="{SANS}" font-size="{25 if strong else 22}" '
+            f'<text x="{x + 36}" y="{458 - bh:.1f}" font-family="{SANS}" font-size="{31 if strong else 27}" '
             f'font-weight="{800 if strong else 600}" fill="{RISO_GREEN if strong else INK}" '
             'text-anchor="middle">'
             f"{avg[key]:.0%}</text>",
-            f'<text x="{x + 36}" y="496" font-family="{SANS}" font-size="16" '
+            f'<text x="{x + 36}" y="500" font-family="{SANS}" font-size="19" '
             f'font-weight="{700 if strong else 400}" '
             f'fill="{INK if strong else INK2}" text-anchor="middle">{labels.get(key, "SlimAgent")}</text>',
         ]
     parts += [
-        stamp(1170, 568, 34, "MEASURED · NOT CLAIMED · ", str(models), "MODELS", RISO_GREEN, -10, True),
+        stamp(1166, 574, 46, "MEASURED · NOT CLAIMED", str(models), "MODELS", RISO_GREEN, -10, True),
         grain_layer(w, h, 0.2),
         "</svg>",
     ]

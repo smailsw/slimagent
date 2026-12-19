@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "slimagent-py"
 version = "0.1.0"
-description = "Cut LLM sub-agent token bills ~40% with zero dependencies: compact LLM-native input formats, pointer-ID replies."
+description = "Cut LLM sub-agent token bills ~45% with zero dependencies: compact LLM-native input formats, pointer-ID replies."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"

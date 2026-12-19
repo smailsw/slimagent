@@ -7,7 +7,7 @@ from slimagent import (
     RehydrationContext,
     detect_dialect,
     encode_arrow_graph,
-    encode_constructor,
+    encode_csv,
     encode_logfmt,
     encode_min_js,
     pack,
@@ -32,10 +32,14 @@ def _users(n=5):
 @pytest.mark.parametrize(
     "payload, expected",
     [
-        ([{"a": 1, "b": 2}, {"a": 3, "b": 4}], "constructor"),
+        ([{"a": 1, "b": 2}, {"a": 3, "b": 4}], "csv"),
+        ([{"from": "A", "to": "B", "w": 1}, {"from": "B", "to": "C", "w": 2}], "csv"),
         ([{"a": 1}, {"b": 2}, {"c": 3}], "logfmt"),
-        ([{"source": "A", "target": "B"}], "arrow_graph"),
-        ([{"from": "A", "to": "B"}], "arrow_graph"),
+        ([{"source": "A", "target": "B", "meta": {"w": 1}}], "arrow_graph"),
+        (
+            [{"from": "A", "to": "B", "w": 1}, {"from": "B", "to": "C"}, {"from": "C", "to": "A"}],
+            "arrow_graph",
+        ),
         ([{"a": {"x": 1}}, {"a": {"x": 2}}], "min_js"),
         ({"a": {"b": {"c": 1}}}, "min_js"),
         ({"a": 1}, "minified_json"),
@@ -59,11 +63,17 @@ def test_prev_payload_routes_to_diff():
 
 
 def test_uuid_stripped_and_aliased():
-    ctx = pack(_users(), name="User")
-    assert ctx.dialect == "constructor"
+    ctx = pack(_users())
+    assert ctx.dialect == "csv"
     assert "00000000-0000" not in ctx.prompt
-    assert ctx.prompt.splitlines()[0] == "# Schema: User(_id, name, status, age)"
-    assert ctx.prompt.splitlines()[1] == "User(1, user0, active, 20)"
+    assert ctx.prompt.splitlines()[0] == "_id,name,status,age"
+    assert ctx.prompt.splitlines()[1] == "1,user0,active,20"
+
+
+def test_name_is_deprecated_and_ignored():
+    with pytest.warns(DeprecationWarning, match="name"):
+        ctx = pack(_users(), name="User")
+    assert ctx.prompt == pack(_users()).prompt
 
 
 def test_drop_keys_case_insensitive():
@@ -168,9 +178,9 @@ def test_logfmt_quotes_unsafe_keys_instead_of_renaming():
     assert out == '"user name"=x user_name=y "k=v"=1'
 
 
-def test_constructor_header_quotes_unsafe_keys():
-    out = encode_constructor([{"a, b": 1, "c)": 2}])
-    assert out.splitlines()[0] == '# Schema: Item("a, b", "c)")'
+def test_csv_header_quotes_unsafe_keys():
+    out = encode_csv([{"a, b": 1, 'say "x"': 2, "c)": 3}])
+    assert out.splitlines()[0] == '"a, b","say ""x""",c)'
 
 
 # --- Audit item 4: value escaping ---------------------------------------
@@ -180,11 +190,11 @@ def test_constructor_header_quotes_unsafe_keys():
     "value, expected",
     [
         ("Smith, Jr.", '"Smith, Jr."'),
-        ("foo)", '"foo)"'),
-        ("(bar", '"(bar"'),
-        ("a\tb", '"a\\tb"'),
-        ("line1\nline2", '"line1\\nline2"'),
-        ('say "hi"', '"say \\"hi\\""'),
+        ("foo)", "foo)"),
+        ("a\tb", "a\tb"),
+        ("line1\nline2", '"line1\nline2"'),
+        ('say "hi"', '"say ""hi"""'),
+        (" padded ", '" padded "'),
         ("", '""'),
         ("true", '"true"'),
         ("None", '"None"'),
@@ -195,19 +205,24 @@ def test_constructor_header_quotes_unsafe_keys():
         ("🚀", "🚀"),
     ],
 )
-def test_constructor_value_quoting(value, expected):
-    out = encode_constructor([{"v": value}])
-    assert out.splitlines()[1] == f"Item({expected})"
+def test_csv_value_quoting(value, expected):
+    out = encode_csv([{"v": value}])
+    assert out.split("\n", 1)[1] == expected
 
 
-def test_constructor_none_vs_empty_string():
-    out = encode_constructor([{"a": None, "b": ""}])
-    assert out.splitlines()[1] == 'Item(, "")'
+def test_csv_none_vs_empty_string():
+    out = encode_csv([{"a": None, "b": ""}])
+    assert out.splitlines()[1] == ',""'
+
+
+def test_csv_missing_keys_are_empty_fields_in_header_order():
+    out = encode_csv([{"a": 1, "b": 2}, {"b": 3, "c": 4}])
+    assert out.splitlines() == ["a,b,c", "1,2,", ",3,4"]
 
 
 def test_scalar_types_render_unquoted():
-    out = encode_constructor([{"b": True, "i": 7, "f": 0.5}])
-    assert out.splitlines()[1] == "Item(true, 7, 0.5)"
+    out = encode_csv([{"b": True, "i": 7, "f": 0.5}])
+    assert out.splitlines()[1] == "true,7,0.5"
 
 
 def test_arrow_graph_formats_endpoints_and_nested_extras():
@@ -224,9 +239,10 @@ def test_arrow_graph_keeps_unused_endpoint_keys():
 
 
 def test_guardrail_falls_back_when_not_shorter():
-    ctx = pack([{"a": 1}], alias_ids=False)
+    # min_js must quote this key, so it ties minified JSON instead of beating it.
+    ctx = pack([{"a b": [1]}], alias_ids=False)
     assert ctx.dialect == "minified_json"
-    assert ctx.prompt == '[{"a":1}]'
+    assert ctx.prompt == '[{"a b":[1]}]'
 
 
 def test_guardrail_uses_custom_measure():
@@ -296,6 +312,6 @@ def test_rehydrate_restores_stripped_uuid(ctx):
 
 
 def test_output_instructions_reference_id_key():
-    ctx = RehydrationContext("constructor", "", {}, id_key="_id")
+    ctx = RehydrationContext("csv", "", {}, id_key="_id")
     assert ctx.output_instructions() == "Return ONLY the matching _id values, one per line. No extra text."
     assert "<_id>: <brief reason>" in ctx.output_instructions(include_reason=True)

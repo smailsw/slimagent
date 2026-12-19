@@ -12,7 +12,7 @@ users = [
     {"uuid": str(uuid.uuid4()), "name": "Sara Muller", "status": "suspended", "plan": "pro"},
 ]
 
-ctx = pack(users, name="User")
+ctx = pack(users)
 task = "Find all suspended users on the pro plan."
 prompt = f"{task}\n{ctx.output_instructions(include_reason=True)}\n\n{ctx.prompt}"
 

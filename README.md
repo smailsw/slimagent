@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/banner.svg" alt="SlimAgent: same answers, about 40% fewer tokens" width="100%">
+  <img src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/banner.svg" alt="SlimAgent: same answers, about 45% fewer tokens" width="100%">
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <b>Cut your sub-agent token bill by ~40% without changing models.</b><br>
+  <b>Cut your sub-agent token bill by ~45% without changing models.</b><br>
   SlimAgent rewrites structured data into compact formats LLMs already read fluently,<br>
   lets the model answer with tiny pointer IDs, and hands you back your full original records.
 </p>
@@ -46,7 +46,7 @@ pip install slimagent-py      # then: import slimagent
 ```python
 from slimagent import pack
 
-ctx = pack(users, name="User")  # 1. compress
+ctx = pack(users)  # 1. compress
 prompt = (
     "Find all suspended users on the pro plan.\n"
     f"{ctx.output_instructions(include_reason=True)}\n\n{ctx.prompt}"
@@ -61,11 +61,11 @@ What the model actually sees, and what comes back:
 Find all suspended users on the pro plan.
 Return ONLY the matching _id values, one per line, formatted as <_id>: <brief reason>. No extra text.
 
-# Schema: User(_id, name, status, plan)
-User(1, "Ana Silva", active, pro)
-User(2, "Omar Haddad", suspended, pro)
-User(3, "Li Chen", suspended, free)
-User(4, "Sara Muller", suspended, pro)
+_id,name,status,plan
+1,Ana Silva,active,pro
+2,Omar Haddad,suspended,pro
+3,Li Chen,suspended,free
+4,Sara Muller,suspended,pro
 ```
 
 ```python
@@ -82,21 +82,21 @@ Real API token counts, with every answer checked against ground truth. Five filt
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-dark.svg">
-  <img alt="Billed tokens relative to pretty JSON: SlimAgent 38–40% on every model, TOON 59–73%, minified JSON 62–69%" src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-light.svg" width="100%">
+  <img alt="Billed tokens relative to pretty JSON: SlimAgent 34–37% on every model, TOON 59–69%, minified JSON 62–71%" src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-light.svg" width="100%">
 </picture>
 
 | Model | Billed tokens vs TOON | vs minified JSON | vs pretty JSON | Exact matches: SlimAgent · TOON · minified |
 | :--- | ---: | ---: | ---: | ---: |
-| `gemini-3.5-flash-lite` | **−37.3%** | **−39.3%** | **−62.3%** | 12 · 12 · 12 /15 |
-| `gemini-3.8-flash` | **−45.2%** | **−41.7%** | **−59.7%** | 15 · 15 · 15 /15 |
-| `gpt-6-luna` | **−36.2%** | **−40.4%** | **−61.9%** | 15 · 15 · 13 /15 |
-| `gpt-6.1-terra` | **−36.2%** | **−40.8%** | **−62.1%** | 15 · 15 · 15 /15 |
+| `gemini-3.5-flash-lite` | **−42.5%** | **−44.3%** | **−65.3%** | 12 · 12 · 12 /15 |
+| `gemini-3.8-flash` | **−46.6%** | **−47.8%** | **−63.0%** | 15 · 15 · 15 /15 |
+| `gpt-6-luna` | **−42.4%** | **−46.2%** | **−65.5%** | 15 · 14 · 14 /15 |
+| `gpt-6.1-terra` | **−42.6%** | **−46.7%** | **−65.9%** | 15 · 15 · 15 /15 |
 
 <sub>Billed = input + visible output + thinking tokens, as reported by each provider's API (2026-12-19, low thinking effort). <b>TOON</b> = `toon-format` 1.2.0 in, prompted the way its guide recommends, a JSON array of keys out. <b>Minified JSON</b> = compact JSON in, a JSON array of keys out. <b>Pretty JSON</b> = indented JSON in, matching objects out (the common naive pipeline).</sub>
 
-**Where TOON's format wins.** Most of the gap above comes from what SlimAgent does *around* the format: it never sends UUIDs, and the model answers with row numbers. To separate the two, the benchmark also gives TOON that same treatment (`toon_pointer`). Then TOON's tabular layout is denser than SlimAgent's on flat, uniform rows: users (SlimAgent costs 6–13% more), products (10–14% more) and the service graph (15–38% more). SlimAgent wins on sparse logs (22–28% less) and nested orders (5–7% less), and by 5–10% overall. If your data is one uniform table, TOON plus pointer IDs is a strong choice. Per-task numbers are in the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation).
+**Format or ID trick?** Much of the gap above comes from what SlimAgent does *around* the format: it never sends UUIDs, and the model answers with row numbers. To separate the two, the benchmark also gives TOON that same treatment (`toon_pointer`). SlimAgent still bills 13–18% less, and less on every task: 1–9% on users, 2–12% on products, 7–15% on the service graph, 5–9% on nested orders, 23–28% on sparse logs. That wasn't true in the first version: TOON's header-plus-rows layout beat SlimAgent's old `User(...)` format on uniform tables, so uniform rows are now plain CSV. Against stock TOON, rows without UUIDs come out about even (products: −1% to +4%). Per-task numbers are in the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation).
 
-**Honest caveats.** On sparse log triage, the smallest model (`gemini-3.5-flash-lite`) got no exact match in *any* pipeline. With SlimAgent it missed 3 of 18 rows (F1 0.909): about level with TOON (0.913), better than minified JSON (0.743), worse than pretty JSON (0.922–0.971). Small models on sparse data deserve a quick check on your own data. The data is synthetic and the tasks are filters. Every call and raw reply is in [`benchmarks/results/`](https://github.com/smailsw/slimagent/tree/main/benchmarks/results/), and the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation) covers the design and its limits, including a bug the first run caught.
+**Honest caveats.** On sparse log triage, the smallest model (`gemini-3.5-flash-lite`) got no exact match in *any* pipeline. With SlimAgent it missed 3 of 18 rows (F1 0.909): better than TOON (0.889) and minified JSON (0.771), worse than TOON with pointer IDs (0.941) and pretty JSON (0.941–0.951). Sending those sparse rows as CSV made it worse still (F1 about 0.71 in a separate probe), so sparse rows stay `logfmt`. Small models on sparse data deserve a quick check on your own data. The data is synthetic and the tasks are filters. Every call and raw reply is in [`benchmarks/results/`](https://github.com/smailsw/slimagent/tree/main/benchmarks/results/), and the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation) covers the design and its limits, including a bug the first run caught.
 
 <details>
 <summary><b>Reproduce in two minutes</b></summary>
@@ -129,11 +129,13 @@ flowchart LR
 
    | Your data | Format | What the model reads |
    | :--- | :--- | :--- |
-   | Uniform rows | `constructor` | `User(2, "Omar Haddad", suspended, pro)` |
+   | Uniform rows, uniform edges | `csv` | `2,Omar Haddad,suspended,pro` (under a `_id,name,status,plan` header) |
    | Sparse rows, logs | `logfmt` | `_id=65 level=error service=payments msg="upstream timeout" error_code=E504` |
-   | Edges, calls, links | `arrow_graph` | `auth -> payments [_id=1 protocol=grpc error_rate=0.07]` |
+   | Sparse or nested edges, calls, links | `arrow_graph` | `auth -> payments [_id=1 protocol=grpc error_rate=0.07]` |
    | Nested objects | `min_js` | `{_id:1,status:shipped,customer:{name:"Ana Silva",country:DE}}` |
    | Before/after state | `unified_diff` | `-  "plan": "free",` / `+  "plan": "pro",` |
+
+   CSV is used only when rows are dense (average key coverage of 0.80 or more). Sparse rows stay `logfmt`, because small models lose count of empty commas.
 
 3. **Zero-regression guardrail.** If the encoded text isn't strictly smaller than minified JSON, SlimAgent sends minified JSON instead. Pass `measure=` to compare in real tokens.
 4. **Forgiving rehydration.** It parses `7`, `7: reason`, `- 7`, `**7**`, `` `7` ``, `_id: 7`, `#7 - note`, `7, 14, 21` and code fences, and ignores filler text, duplicates and hallucinated IDs.
@@ -149,13 +151,13 @@ flowchart LR
 ## API
 
 ```python
-pack(payload, *, name="Item", prev_payload=None, alias_ids=True,
+pack(payload, *, name=None, prev_payload=None, alias_ids=True,
      drop_keys=("uuid", "guid"), drop_uuid_ids=True, measure=len) -> RehydrationContext
 ```
 
 | Argument | Default | Purpose |
 | :--- | :--- | :--- |
-| `name` | `"Item"` | Constructor name in the `constructor` format. |
+| `name` | `None` | Deprecated and ignored (emits `DeprecationWarning`). It named rows in the removed `constructor` format. |
 | `prev_payload` | `None` | Send a Git-style diff against a previous payload instead. |
 | `alias_ids` | `True` | Add sequential pointer IDs and keep originals for `rehydrate`. |
 | `drop_keys` | `("uuid", "guid")` | Heavy ID fields to strip (case-insensitive). Add `"_id"` for MongoDB. |
