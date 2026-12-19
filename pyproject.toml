@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slimagent"
+version = "0.1.0"
+description = "Asymmetric, zero-dependency token compression for multi-agent LLM workflows."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "tiktoken>=0.7"]
+
+[project.urls]
+Homepage = "https://github.com/smailsw/slimagent"
+
+[tool.setuptools]
+packages = ["slimagent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE"]

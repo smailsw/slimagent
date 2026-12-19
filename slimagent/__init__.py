@@ -1,0 +1,292 @@
+"""
+SlimAgent: Asymmetric, zero-dependency token compression for multi-agent LLM workflows.
+Compresses structured input into pre-training-native dialects and rehydrates minimal pointer-ID outputs.
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import re
+from collections.abc import Callable, Iterable
+from typing import Any
+
+__version__ = "0.1.0"
+__all__ = ["pack", "RehydrationContext", "detect_dialect"]
+
+DEFAULT_DROP_KEYS = ("uuid", "guid")
+
+# A bare value must not be readable as a different type, nor split by the dialect's delimiters.
+_QUOTE_TRIGGERS = frozenset(' =",:{}[]()')
+_LITERAL_LOOKALIKE = re.compile(
+    r"(?i:true|false|null|none|nan|-?inf(inity)?)"
+    r"|[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?"
+)
+_BARE_KEY = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_ID_LIST = re.compile(r"\s*\d+(\s*,\s*\d+)+\s*")
+
+
+def _min_json(obj: Any) -> str:
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+
+# ---------------------------------------------------------
+# 1. Encoders (Pre-training-Native Dialects)
+# ---------------------------------------------------------
+
+
+def _format_val(val: Any) -> str:
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, (int, float)):
+        return str(val)
+    s = str(val)
+    if s and not any(c in _QUOTE_TRIGGERS or c.isspace() for c in s) and not _LITERAL_LOOKALIKE.fullmatch(s):
+        return s
+    return json.dumps(s, ensure_ascii=False)
+
+
+def _format_key(key: Any) -> str:
+    k = str(key)
+    return k if _BARE_KEY.fullmatch(k) else json.dumps(k, ensure_ascii=False)
+
+
+def encode_constructor(items: list[dict[str, Any]], name: str = "Item") -> str:
+    if not items:
+        return ""
+    keys = list(dict.fromkeys(k for item in items for k in item.keys()))
+    header = f"# Schema: {name}({', '.join(_format_key(k) for k in keys)})"
+    lines = [header]
+    for item in items:
+        vals = [_format_val(item.get(k)) if item.get(k) is not None else "" for k in keys]
+        lines.append(f"{name}({', '.join(vals)})")
+    return "\n".join(lines)
+
+
+def encode_logfmt(items: list[dict[str, Any]]) -> str:
+    lines = []
+    for item in items:
+        parts = [f"{_format_key(k)}={_format_val(v)}" for k, v in item.items() if v is not None]
+        lines.append(" ".join(parts))
+    return "\n".join(lines)
+
+
+def encode_min_js(item: Any) -> str:
+    if isinstance(item, dict):
+        pairs = [f"{_format_key(k)}:{encode_min_js(v)}" for k, v in item.items() if v is not None]
+        return "{" + ",".join(pairs) + "}"
+    if isinstance(item, list):
+        return "[" + ",".join(encode_min_js(v) for v in item) + "]"
+    return _format_val(item)
+
+
+def encode_arrow_graph(items: list[dict[str, Any]]) -> str:
+    lines = []
+    for item in items:
+        src_key = "source" if "source" in item else "from"
+        dst_key = "target" if "target" in item else "to"
+        src, dst = item.get(src_key), item.get(dst_key)
+        extras = [
+            f"{_format_key(k)}={encode_min_js(v)}"
+            for k, v in item.items()
+            if k not in (src_key, dst_key) and v is not None
+        ]
+        meta = f" [{' '.join(extras)}]" if extras else ""
+        src_s = "" if src is None else _format_val(src)
+        dst_s = "" if dst is None else _format_val(dst)
+        lines.append(f"{src_s} -> {dst_s}{meta}")
+    return "\n".join(lines)
+
+
+def encode_unified_diff(prev_payload: Any, payload: Any) -> str:
+    prev_lines = json.dumps(prev_payload, indent=2, sort_keys=True, ensure_ascii=False).splitlines()
+    curr_lines = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False).splitlines()
+    diff = difflib.unified_diff(prev_lines, curr_lines, lineterm="", n=1)
+    # Strip standard --- / +++ file headers to save tokens
+    return "\n".join(line for line in diff if not line.startswith(("---", "+++")))
+
+
+# ---------------------------------------------------------
+# 2. Auto-Router (Shape Detection)
+# ---------------------------------------------------------
+
+
+def _get_max_depth(obj: Any, current: int = 0) -> int:
+    if isinstance(obj, dict) and obj:
+        return max(_get_max_depth(v, current + 1) for v in obj.values())
+    if isinstance(obj, list) and obj:
+        return max(_get_max_depth(v, current + 1) for v in obj)
+    return current
+
+
+def detect_dialect(payload: Any, prev_payload: Any = None) -> str:
+    if prev_payload is not None:
+        return "unified_diff"
+
+    if isinstance(payload, list) and payload and all(isinstance(x, dict) for x in payload):
+        sample = payload[:20]
+        all_keys = set().union(*(item.keys() for item in sample))
+        if not all_keys:
+            return "minified_json"
+
+        if {"source", "target"}.issubset(all_keys) or {"from", "to"}.issubset(all_keys):
+            return "arrow_graph"
+
+        avg_coverage = sum(len(item) for item in sample) / (len(sample) * len(all_keys))
+        is_flat = all(not isinstance(v, (dict, list)) for item in sample for v in item.values())
+        if is_flat and avg_coverage >= 0.8:
+            return "constructor"
+        if is_flat:
+            return "logfmt"
+        return "min_js"
+
+    if isinstance(payload, dict) and _get_max_depth(payload) >= 2:
+        return "min_js"
+
+    return "minified_json"
+
+
+# ---------------------------------------------------------
+# 3. Rehydration Context & Public API
+# ---------------------------------------------------------
+
+
+class RehydrationContext:
+    """Request-scoped state holding the ephemeral short-ID -> original object map."""
+
+    def __init__(self, dialect: str, prompt: str, id_map: dict[str, Any], id_key: str = "_id"):
+        self.dialect = dialect
+        self.prompt = prompt
+        self.id_key = id_key
+        self._id_map = id_map
+        label = r"(?:_?id|" + re.escape(id_key) + r")"
+        self._line_re = re.compile(
+            r"^\s*(?:[-*+]\s*)?(?:\*\*|`)?(?:" + label + r"\s*[:=#]?\s*)?#?(\d+)(?:\*\*|`)?"
+            r"\s*(?:[:\-\u2013\u2014]\s*(.*?))?\s*$",
+            re.IGNORECASE,
+        )
+
+    def output_instructions(self, include_reason: bool = False) -> str:
+        """Returns minimal, zero-ambiguity output instructions for the sub-agent."""
+        if include_reason:
+            return (
+                f"Return ONLY the matching {self.id_key} values, one per line, "
+                f"formatted as <{self.id_key}>: <brief reason>. No extra text."
+            )
+        return f"Return ONLY the matching {self.id_key} values, one per line. No extra text."
+
+    def _parse(self, llm_output: str) -> Iterable[tuple[str, str | None]]:
+        for line in llm_output.strip().splitlines():
+            if _ID_LIST.fullmatch(line):
+                for short_id in line.split(","):
+                    yield short_id.strip(), None
+                continue
+            match = self._line_re.match(line)
+            if match:
+                yield match.group(1), (match.group(2) or None)
+
+    def rehydrate(self, llm_output: str) -> list[dict[str, Any]]:
+        """Maps minimal LLM pointer-ID lines back to shallow copies of the original objects."""
+        results: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for short_id, note in self._parse(llm_output):
+            if short_id in self._id_map and short_id not in seen:
+                seen.add(short_id)
+                obj = self._id_map[short_id].copy()
+                if note:
+                    obj["_agent_note"] = note
+                results.append(obj)
+        return results
+
+
+def _uuid_primary_key(items: list[dict[str, Any]]) -> Any:
+    """A key named `id` (any case) holding a unique canonical UUID in every row, else None."""
+    for key in items[0]:
+        if str(key).lower() != "id":
+            continue
+        values = [item.get(key) for item in items]
+        if all(isinstance(v, str) and _UUID.fullmatch(v) for v in values) and len(set(values)) == len(values):
+            return key
+    return None
+
+
+def _alias_rows(
+    items: list[dict[str, Any]], drop_keys: Iterable[str], drop_uuid_ids: bool
+) -> tuple[list[dict[str, Any]], dict[str, Any], str]:
+    """Returns the working rows sent to the LLM, the short-ID map and the synthetic key name."""
+    drop = {k.lower() for k in drop_keys}
+    primary = _uuid_primary_key(items) if drop_uuid_ids else None
+
+    def kept(key: Any) -> bool:
+        return str(key).lower() not in drop and not (primary is not None and key == primary)
+
+    used = {str(k) for item in items for k in item if kept(k)}
+    id_key = "_id"
+    while id_key in used:
+        id_key = "_" + id_key
+
+    id_map: dict[str, Any] = {}
+    working = []
+    for idx, item in enumerate(items, start=1):
+        id_map[str(idx)] = item
+        working.append({id_key: idx, **{k: v for k, v in item.items() if kept(k)}})
+    return working, id_map, id_key
+
+
+def pack(
+    payload: Any,
+    *,
+    name: str = "Item",
+    prev_payload: Any = None,
+    alias_ids: bool = True,
+    drop_keys: Iterable[str] = DEFAULT_DROP_KEYS,
+    drop_uuid_ids: bool = True,
+    measure: Callable[[str], int] = len,
+) -> RehydrationContext:
+    """
+    Compresses a JSON-serializable payload into the most token-efficient dialect.
+
+    `drop_keys` names the heavy identifier fields (case-insensitive) stripped from the
+    working copy; with `drop_uuid_ids`, a key named `id` is stripped too when every row
+    holds a unique UUID there. Originals come back through `rehydrate`. `measure` sizes the
+    encoded text for the zero-regression guardrail: pass a tokenizer's counter
+    (e.g. `lambda s: len(enc.encode(s))`) to compare in tokens instead of characters.
+    """
+    id_map: dict[str, Any] = {}
+    id_key = "_id"
+    working_data = payload
+
+    # Synthetic ID Aliasing for lists of dicts (strips heavy UUIDs/GUIDs)
+    if (
+        alias_ids
+        and prev_payload is None
+        and isinstance(payload, list)
+        and payload
+        and all(isinstance(x, dict) for x in payload)
+    ):
+        working_data, id_map, id_key = _alias_rows(payload, drop_keys, drop_uuid_ids)
+
+    dialect = detect_dialect(working_data, prev_payload=prev_payload)
+
+    if dialect == "unified_diff":
+        encoded = encode_unified_diff(prev_payload, payload)
+    elif dialect == "constructor":
+        encoded = encode_constructor(working_data, name=name)
+    elif dialect == "logfmt":
+        encoded = encode_logfmt(working_data)
+    elif dialect == "arrow_graph":
+        encoded = encode_arrow_graph(working_data)
+    elif dialect == "min_js":
+        encoded = encode_min_js(working_data)
+    else:
+        encoded = _min_json(working_data)
+
+    # Zero-Regression Guardrail: never emit a larger payload than minified JSON
+    if dialect not in ("unified_diff", "minified_json"):
+        min_json = _min_json(working_data)
+        if measure(encoded) >= measure(min_json):
+            dialect = "minified_json"
+            encoded = min_json
+
+    return RehydrationContext(dialect=dialect, prompt=encoded, id_map=id_map, id_key=id_key)
