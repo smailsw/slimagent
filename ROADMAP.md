@@ -9,9 +9,10 @@ This page lists what comes next. Each item has a hypothesis, the measurement tha
 | | |
 | :--- | :--- |
 | Formats | CSV, logfmt, arrow graph, JS literal, unified diff, minified-JSON fallback |
-| Benchmark | 4 models (2 Gemini, 2 OpenAI) × 5 tasks × 6 pipelines × 3 trials |
+| Benchmark | 4 cloud models (2 Gemini, 2 OpenAI) and 3 local models through Ollama (`gemma4:12b`, `gpt-oss:20b`, `qwen3.8:27b`) × 5 tasks × 6 pipelines × 3 trials |
 | Result | 44–48% fewer billed input tokens than minified JSON, 42–47% fewer than TOON, 13–18% fewer than TOON with the same pointer IDs. Answers unchanged. |
-| Cost of one full run | 360 calls: 1.64M input, 74K output and 78K thinking tokens |
+| Local models | About 44% fewer input tokens and about half the prompt-processing time vs minified JSON. TOON with pointer IDs had more exact matches on all three, mostly on sparse logs. |
+| Cost of one full run | 360 calls (cloud): 1.64M input, 74K output and 78K thinking tokens |
 
 Costs below are given in **run-units**, where one run-unit is that 360-call suite. Token counts are given instead of dollars because prices change and differ by provider.
 
@@ -80,6 +81,13 @@ Aggregations, joins across two tables, multi-hop graph questions and field extra
 **C4. More models.**
 Anthropic models and open-weight models through hosted providers, about 0.25 run-units per model.
 - *Cost:* ~2 run-units for 8 models.
+- *Update:* three local models (`gemma4:12b`, `gpt-oss:20b`, `qwen3.8:27b`) are now in the suite through Ollama, at no API cost. They found the weak spots listed in the [methodology](METHODOLOGY.md#local-results-ollama).
+
+**C5. Sparse-row layout.**
+On sparse logs, small models skip rows that match only through a trailing sparse field: `gemini-3.5-flash-lite`, `gemma4:12b` and `gpt-oss:20b` missed the same rows (`info`-level lines matched only by "`latency_ms` above 2000"). TOON's one-field-per-line layout got them on `gemma4:12b`.
+- *Hypothesis:* in `logfmt`, a field present on few rows is easy to overlook. One field per line, or a fixed key order with empty slots, may recover those rows. The extra tokens may or may not be worth it.
+- *Test:* both layouts vs `logfmt` on the sparse task, across the local models.
+- *Cost:* local runs, no API cost.
 
 ## Track D: where agents actually spend tokens
 

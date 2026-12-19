@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Ollama provider for the benchmark (`--provider ollama`), for local models with no API key. It sets `num_ctx` explicitly and marks a call invalid, instead of silently truncating, when the prompt or the reply reaches the context limit. Trials run in an interleaved, seeded order after a discarded warm-up call, so Ollama's prompt cache can't flatter repeated prompts. It records prefill, decode and load time per call.
+- Local results for `gemma4:12b`, `gpt-oss:20b` and `qwen3.8:27b`: about 44% fewer input tokens and about half the prefill time vs minified JSON, with some accuracy weak spots (see the methodology).
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

@@ -96,6 +96,16 @@ Real API token counts, with every answer checked against ground truth. Five filt
 
 **Format or ID trick?** Much of the gap above comes from what SlimAgent does *around* the format: it never sends UUIDs, and the model answers with row numbers. To separate the two, the benchmark also gives TOON that same treatment (`toon_pointer`). SlimAgent still bills 13–18% less, and less on every task: 1–9% on users, 2–12% on products, 7–15% on the service graph, 5–9% on nested orders, 23–28% on sparse logs. That wasn't true in the first version: TOON's header-plus-rows layout beat SlimAgent's old `User(...)` format on uniform tables, so uniform rows are now plain CSV. Against stock TOON, rows without UUIDs come out about even (products: −1% to +4%). Per-task numbers are in the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation).
 
+**Local models.** The same suite also ran on three local models through Ollama (consumer GPU, `num_ctx` 16384, 3 trials). SlimAgent was the cheapest and fastest in every case, and TOON with pointer IDs had more exact matches on all three models (15/15 vs 12/15 on `gemma4:12b` and `qwen3.8:27b`, 11/15 vs 9/15 on `gpt-oss:20b`), through `log_triage` and `orders_nested`. Shorter prompts mean less prompt processing, so the time to first token drops by about half:
+
+| Model | Input tokens vs minified | Prefill time vs minified | Exact: SlimAgent · TOON+ptr · minified |
+| :--- | ---: | ---: | ---: |
+| `gemma4:12b` | −42.9% | −45% | 12 · 15 · 9 /15 |
+| `gpt-oss:20b` | −44.7% | −44% | 9 · 11 · 7 /15 |
+| `qwen3.8:27b` | −44.5% | −53% | 12 · 15 · 14 /15 |
+
+<sub>Calls where prompt plus reply overflowed the context were excluded (3 on `gpt-oss:20b`), which favours the baselines on cost. Weak spots, per-model tables and the harness controls are in the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#local-results-ollama).</sub>
+
 **Honest caveats.** On sparse log triage, the smallest model (`gemini-3.5-flash-lite`) got no exact match in *any* pipeline. With SlimAgent it missed 3 of 18 rows (F1 0.909): better than TOON (0.889) and minified JSON (0.771), worse than TOON with pointer IDs (0.941) and pretty JSON (0.941–0.951). Sending those sparse rows as CSV made it worse still (F1 about 0.71 in a separate probe), so sparse rows stay `logfmt`. Small models on sparse data deserve a quick check on your own data. The data is synthetic and the tasks are filters. Every call and raw reply is in [`benchmarks/results/`](https://github.com/smailsw/slimagent/tree/main/benchmarks/results/), and the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation) covers the design and its limits, including a bug the first run caught.
 
 <details>
@@ -107,11 +117,12 @@ cp .env.example .env                                   # add GEMINI_API_KEY / OP
 pip install "toon-format==1.2.0"                       # official TOON encoder, for the TOON baseline
 python benchmarks/run.py --provider oracle             # free dry run of the whole harness
 python benchmarks/run.py --provider gemini --model gemini-3.5-flash-lite --thinking low
+python benchmarks/run.py --provider ollama --model gemma4:12b --thinking low   # local models, no key
 python benchmarks/report.py                            # cross-model table
 python benchmarks/chart.py                             # regenerate the chart above
 ```
 
-The harness uses only the standard library, plus the official TOON encoder for the two TOON pipelines (skip them with `--pipelines`). Its prompts, parsing and scoring are covered by tests (`tests/test_benchmark_harness.py`).
+The benchmark also runs on local models through Ollama (command above); the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#local-models-ollama) explains how local runs avoid truncation and cache bias. The harness uses only the standard library, plus the official TOON encoder for the two TOON pipelines (skip them with `--pipelines`). Its prompts, parsing and scoring are covered by tests (`tests/test_benchmark_harness.py`).
 </details>
 
 ## How it works

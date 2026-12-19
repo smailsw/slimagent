@@ -98,6 +98,61 @@ Token counts alone don't prove the idea: a cheaper prompt the model misreads is 
 - **Harness integrity:** an `oracle` provider answers perfectly in each pipeline's format. `tests/test_benchmark_harness.py` requires it to score 100% everywhere, so prompts, parsing and scoring are tested offline for free.
 - **Runs:** 3 trials × 5 tasks × 6 pipelines per model, provider-default sampling, `--thinking low` (Gemini `thinkingLevel`, OpenAI `reasoning.effort`).
 
+### Local models (Ollama)
+
+`--provider ollama` runs the same tasks, pipelines and scoring against a local model through `POST /api/chat` (`stream=false`, standard library only). Local runs need a few extra controls, or the numbers mislead:
+
+- **No silent truncation.** Ollama cuts prompts longer than `num_ctx` without an error. The harness sets `options.num_ctx` explicitly (`--num-ctx`, default 16384) and marks a call invalid if `prompt_eval_count >= num_ctx - 256`, if prompt plus reply reaches `num_ctx`, or if the reply hits the `--max-output` cap. Invalid calls are recorded with an `error` and left out of the tables, so they never count as model misses.
+- **Determinism.** `temperature` 0 and `seed` set to the run's `--seed`. `--thinking` maps to Ollama's `think`: `low`/`medium`/`high` is passed as a level to `gpt-oss` models and as `true` to other thinking models, `off` sends `false`. If a model rejects `think`, the call is retried once without it and the record says `think_dropped`.
+- **Token accounting.** `input_tokens` is `prompt_eval_count` and `output_tokens` is `eval_count`. Ollama reports one count for the reply, so reasoning tokens are inside `output_tokens` (`thinking_tokens` stays 0 and the record says `eval_count_includes_reasoning`). The reasoning text length is kept as `thinking_chars`.
+- **Local timings.** `prefill_seconds` (`prompt_eval_duration`), `decode_seconds` (`eval_duration`) and `load_seconds` (`load_duration`), converted from nanoseconds. The `.md` report shows prefill time per pipeline: fewer prompt tokens means a faster first token on local hardware.
+- **Cache bias.** Ollama reuses the KV cache for a repeated prompt prefix, so identical prompts run back to back would look falsely fast. Local runs go trial by trial, with the (task, pipeline) order shuffled per trial from the seed, so an identical prompt never runs twice in a row. One discarded warm-up call per run keeps model load time out of the first measured call. Calls run one at a time. Different pipelines of the same task still share the task sentence as a prefix; that is a few tokens, the same for every pipeline.
+
+Ground-truth scoring is unchanged. Result files are named `<date>_ollama_<model>.jsonl` (`:` becomes `-`) and `report.py` lists them as `<model> (local)`.
+
+### Local results (Ollama)
+
+Three local models on a consumer GPU, through Ollama 0.40.16: `gemma4:12b` (think off), `gpt-oss:20b` (think low) and `qwen3.8:27b` (think off). Same 5 tasks × 6 pipelines × 3 trials, `num_ctx` 16384, seed 7, temperature 0 (2026-12-19). Tables show four of the six pipelines. "Input tokens" is the sum of `prompt_eval_count` over the valid calls, "prefill" is the mean `prompt_eval_duration` per call, and F1 is the mean over those calls.
+
+**`gemma4:12b`**
+
+| Pipeline | Input tokens | Prefill s | Exact | Mean F1 |
+| :--- | ---: | ---: | ---: | ---: |
+| `slimagent` | 42,810 | 1.65 | 12/15 | 0.988 |
+| `toon_pointer` | 49,179 | 1.74 | 15/15 | 1.000 |
+| `minified_json_ids` | 74,916 | 3.01 | 9/15 | 0.942 |
+| `pretty_json_ids` | 112,824 | 4.89 | 6/15 | 0.928 |
+
+**`gpt-oss:20b`**
+
+| Pipeline | Input tokens | Prefill s | Exact | Mean F1 |
+| :--- | ---: | ---: | ---: | ---: |
+| `slimagent` | 33,180 | 0.20 | 9/15 | 0.935 |
+| `toon_pointer` | 40,161 | 0.23 | 11/15 | 0.951 |
+| `minified_json_ids` | 59,976 | 0.36 | 7/15 | 0.529 |
+| `pretty_json_ids` | 67,918 | 0.60 | 6/13 | 0.834 |
+
+**`qwen3.8:27b`**
+
+| Pipeline | Input tokens | Prefill s | Exact | Mean F1 |
+| :--- | ---: | ---: | ---: | ---: |
+| `slimagent` | 40,536 | 38.9 | 12/15 | 0.960 |
+| `toon_pointer` | 48,099 | 46.9 | 15/15 | 1.000 |
+| `minified_json_ids` | 73,035 | 83.1 | 14/15 | 0.987 |
+| `pretty_json_ids` | 111,060 | 126.2 | 15/15 | 1.000 |
+
+- **Cost and speed.** Against minified JSON, SlimAgent's prompts are 42.9% (`gemma4:12b`), 44.7% (`gpt-oss:20b`) and 44.5% (`qwen3.8:27b`) shorter, and the prefill time (time to first token) is 45%, 44% and 53% lower. TOON with pointer IDs lands in between (33-34% fewer tokens, 36-43% less prefill). Both ratios are computed over the (task, trial) pairs that are valid in both pipelines.
+- **Accuracy.** TOON with pointer IDs had more exact matches than SlimAgent on all three models (15/15 vs 12/15 on `gemma4:12b` and `qwen3.8:27b`, 11/15 vs 9/15 on `gpt-oss:20b`), each time through one or two tasks (`log_triage`, `orders_nested`). SlimAgent was the fastest and cheapest in every model, but not the most accurate. Minified JSON was the weakest on the two smaller models.
+- **Excluded calls.** `gpt-oss:20b` had 3 invalid calls, all on `log_triage`: `pretty_json_ids` twice and `toon_ids` once, where prompt plus reply overflowed 16,384 tokens because the reply ran away. They are left out, so `pretty_json_ids` is scored on 13 calls. This favours the baselines on cost: their dropped calls were the longest ones.
+- **`gpt-oss:20b` output tokens** include its reasoning (Ollama reports one `eval_count`), so output is roughly 800-1,500 tokens per call for every pipeline, and the pointer-ID saving on output does not show.
+
+Weak spots, in the order they were found:
+
+- **`gemma4:12b`, `log_triage`, `slimagent`: 0/3 exact (F1 0.94).** It misses the same two rows every trial (`_id` 22 and 25). Both are `info`-level rows that match only through the "`latency_ms` above 2000" clause, a field most rows don't have. The `logfmt` encoding of those rows was checked and is correct. `gemini-3.5-flash-lite` missed the same two rows in the cloud run. `toon_pointer` got them (3/3).
+- **`gpt-oss:20b`, `log_triage`:** `slimagent` F1 0.72 (0/3 exact; the replies degenerated into counting 271..300, a looping failure), `toon_pointer` 0.82, minified JSON 0.00 (3 parse failures).
+- **`qwen3.8:27b`, `orders_nested` (`min_js`), `slimagent`: 0/3 exact (F1 0.80).** One extra row in every trial, no misses. `toon_pointer` was 3/3.
+- **`gpt-oss:20b`, `service_graph`:** `slimagent` and `toon_pointer` each returned one or two extra edges (F1 0.94-0.97).
+
 ### Results (2026-12-19)
 
 Billed tokens (input + output + thinking) for SlimAgent relative to each baseline, and exact matches out of 15 (run 4):
@@ -137,13 +192,15 @@ Observations:
 - **Run 4** (current results) replaced the `constructor` format with CSV for dense flat rows and sent uniform graph edges to CSV too; sparse rows stay `logfmt` and nested data stays `min_js`. All four models were rerun in full on unchanged datasets and prompts for the baselines; only the SlimAgent pipeline routing changed (`users_filter`, `service_graph`, `products_no_uuid` now go to `csv`). The JSON and TOON baseline numbers moved by at most a few points between runs 3 and 4, which is run-to-run noise (e.g. `gemini-3.8-flash` minified JSON billed 88,557 → 93,076).
 - **Sparse-CSV probe:** CSV was also tried on the sparse log task (4 models × 3 trials), archived in `benchmarks/results/archive/probe-sparse-csv/`. `gemini-3.5-flash-lite` dropped to F1 ~0.71 (vs 0.909 with `logfmt`) and `gpt-6-luna` missed once, which is why sparse rows stay `logfmt`.
 
+- **Run 5 (local models)** added `gemma4:12b`, `gpt-oss:20b` and `qwen3.8:27b` through the new Ollama provider, with the current routing and unchanged datasets and prompts. Nothing in the library changed. Results are in `benchmarks/results/2026-12-19_ollama_*.jsonl`; the cloud results above are untouched.
+
 All runs are kept so every change is auditable.
 
 ### Limits of this evidence
 
 - Synthetic data, one seed, five tasks, three trials per model: enough to catch format-reading failures, not a statistical guarantee.
 - Filtering tasks only. Extraction, summarisation and tasks that need stripped IDs in the answer are untested.
-- Two providers, two model tiers each, low thinking effort. Other models and settings may behave differently.
+- Two cloud providers, two model tiers each, at low thinking effort, plus three local models, one run each at the settings above. Other models and settings may behave differently. The local runs share one GPU and one seed, so prefill times are comparable within a model and not across models.
 
 ---
 

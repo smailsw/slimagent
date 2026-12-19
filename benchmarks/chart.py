@@ -61,6 +61,8 @@ def load() -> dict[str, dict[str, dict[str, float]]]:
     for path in sorted(RESULTS.glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             r = json.loads(line)
+            if r.get("provider") == "ollama":  # the chart is cloud API usage; local runs are in report.py
+                continue
             t = totals[r["model"]][r["pipeline"]]
             t["billed"] += r["input_tokens"] + r["output_tokens"] + r["thinking_tokens"]
             t["exact"] += r["exact"]
