@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/smailsw/slimagent/actions/workflows/ci.yml"><img src="https://github.com/smailsw/slimagent/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/slimagent-py/"><img src="https://img.shields.io/pypi/v/slimagent-py?color=2ee6b6" alt="PyPI"></a>
   <img src="https://img.shields.io/badge/python-3.9%E2%80%933.14-3776AB?logo=python&logoColor=white" alt="Python 3.9–3.14">
   <img src="https://img.shields.io/badge/dependencies-0-2ee6b6" alt="Zero dependencies">
   <img src="https://img.shields.io/badge/types-mypy%20strict-2a6db2" alt="mypy strict">
@@ -39,7 +40,7 @@ SlimAgent fixes all three, deterministically, in pure Python with **zero depende
 ## Quickstart
 
 ```bash
-pip install git+https://github.com/smailsw/slimagent.git
+pip install slimagent-py      # then: import slimagent
 ```
 
 ```python

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="SlimAgent: same answers, about 40% fewer tokens">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0f1c"/>
+      <stop offset="1" stop-color="#111b2e"/>
+    </linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2ee6b6"/>
+      <stop offset="1" stop-color="#3d9bff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.8" cy="0.5" r="0.55">
+      <stop offset="0" stop-color="#1f6feb" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#1f6feb" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.05"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#dots)"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+
+  <g font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif">
+    <rect x="80" y="122" width="282" height="36" rx="18" fill="#2ee6b6" fill-opacity="0.12" stroke="#2ee6b6" stroke-opacity="0.35"/>
+    <text x="221" y="146" font-size="17" font-weight="600" fill="#7ff2d2" text-anchor="middle">open source · MIT · Python</text>
+
+    <text x="74" y="272" font-size="112" font-weight="800" fill="#f5f7fb" letter-spacing="-3">Slim<tspan fill="url(#word)">Agent</tspan></text>
+    <text x="80" y="340" font-size="38" font-weight="600" fill="#e6edf7">Same answers. ~40% fewer tokens.</text>
+    <text x="80" y="392" font-size="23" fill="#8b98ad">Zero dependencies · LLM-native input formats</text>
+    <text x="80" y="426" font-size="23" fill="#8b98ad">Pointer-ID replies · full records back</text>
+
+    <text x="80" y="540" font-size="22" font-weight="600" fill="#c9d4e5">github.com/smailsw/slimagent</text>
+    <text x="80" y="572" font-size="18" fill="#5d6a80">pip install slimagent-py</text>
+
+    <rect x="770" y="130" width="430" height="400" rx="18" fill="#0d1424" fill-opacity="0.85" stroke="#2a3550"/>
+    <text x="985" y="176" font-size="20" font-weight="600" fill="#e6edf7" text-anchor="middle">Billed tokens per task</text>
+    <text x="985" y="202" font-size="15" fill="#8b98ad" text-anchor="middle">relative to pretty JSON · lower is better</text>
+
+    <line x1="805" y1="460" x2="1165" y2="460" stroke="#474747"/>
+
+    <rect x="820" y="240" width="90" height="220" rx="6" fill="#338ced"/>
+    <rect x="820" y="452" width="90" height="8" fill="#338ced"/>
+    <text x="865" y="228" font-size="24" font-weight="600" fill="#efefef" text-anchor="middle">100%</text>
+    <text x="865" y="486" font-size="16" fill="#9c9c9c" text-anchor="middle">Pretty JSON</text>
+
+    <rect x="940" y="323.6" width="90" height="136.4" rx="6" fill="#e76624"/>
+    <rect x="940" y="452" width="90" height="8" fill="#e76624"/>
+    <text x="985" y="311.6" font-size="24" font-weight="600" fill="#efefef" text-anchor="middle">62%</text>
+    <text x="985" y="486" font-size="16" fill="#9c9c9c" text-anchor="middle">Minified JSON</text>
+
+    <rect x="1060" y="376.4" width="90" height="83.6" rx="6" fill="#00a888"/>
+    <rect x="1060" y="452" width="90" height="8" fill="#00a888"/>
+    <text x="1105" y="364.4" font-size="26" font-weight="800" fill="#2ee6b6" text-anchor="middle">38%</text>
+    <text x="1105" y="486" font-size="16" font-weight="600" fill="#efefef" text-anchor="middle">SlimAgent</text>
+
+    <text x="985" y="514" font-size="13" fill="#5d6a80" text-anchor="middle">gemini-3.5-flash-lite, real API usage, answers checked</text>
+  </g>
+</svg>
