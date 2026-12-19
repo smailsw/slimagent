@@ -182,10 +182,7 @@ pack(payload, *, name=None, prev_payload=None, alias_ids=True,
 
 ## Roadmap
 
-- [ ] Per-format quoting (ISO timestamps don't need quotes in `logfmt`)
-- [ ] Benchmarks on more providers and open-weight models (contributions welcome)
-- [ ] Extraction and multi-step tasks in the benchmark suite
-- [ ] A TypeScript port
+Next up: column projection, the effect of input format on reasoning-token spend, cache-friendly layouts, model-aware routing, a 10,000-row scale study and an MCP tool-result middleware. Each item comes with a hypothesis, the benchmark that decides it, and its API cost. See [ROADMAP.md](https://github.com/smailsw/slimagent/blob/main/ROADMAP.md).
 
 ## Contributing
 
