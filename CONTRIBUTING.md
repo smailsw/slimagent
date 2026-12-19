@@ -30,11 +30,12 @@ mypy --strict slimagent
 
 ```bash
 cp .env.example .env                       # add GEMINI_API_KEY and/or OPENAI_API_KEY (never commit it)
+pip install "toon-format==1.2.0"           # official encoder for the TOON baseline (Python 3.10+)
 python benchmarks/run.py --provider oracle # free: checks prompts, parsing and scoring
 python benchmarks/run.py --provider gemini --list-models
 python benchmarks/run.py --provider gemini --model <model> --thinking low --trials 3
 python benchmarks/report.py                # headline table
-python benchmarks/chart.py                 # regenerates docs/assets/benchmark-*.svg
+python benchmarks/chart.py                 # regenerates the chart, banner and social-preview SVGs
 ```
 
 Each run writes `benchmarks/results/<date>_<provider>_<model>.jsonl` (every call, with its raw reply) and a Markdown summary next to it. **Results from new models are a great first contribution**: open a PR with the `.jsonl` and `.md` files, plus the exact command you ran.

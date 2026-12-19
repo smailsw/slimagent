@@ -1,5 +1,6 @@
 """
-End-to-end SlimAgent benchmark against real model APIs (standard library only).
+End-to-end SlimAgent benchmark against real model APIs (standard library only, plus the
+official `toon-format` encoder for the two TOON pipelines: pip install "toon-format==1.2.0").
 
     python benchmarks/run.py --provider oracle                       # free dry run of the harness
     python benchmarks/run.py --provider gemini --list-models
@@ -34,9 +35,20 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 
 from bench_data import Dataset, build_all  # noqa: E402
 
-from slimagent import pack  # noqa: E402
+from slimagent import DEFAULT_DROP_KEYS, RehydrationContext, _alias_rows, pack  # noqa: E402
 
-PIPELINES = ("pretty_json_objects", "pretty_json_ids", "minified_json_ids", "slimagent")
+PIPELINES = (
+    "pretty_json_objects",
+    "pretty_json_ids",
+    "minified_json_ids",
+    "toon_ids",
+    "toon_pointer",
+    "slimagent",
+)
+# Pipelines whose replies are pointer IDs mapped back through RehydrationContext.rehydrate.
+POINTER_PIPELINES = ("toon_pointer", "slimagent")
+# Wording and fencing from TOON's own guide to prompting with TOON (toonformat.dev/guide/llm-prompts).
+TOON_PREAMBLE = "Data is in TOON format (2-space indent, arrays show length and fields)."
 RESULTS = ROOT / "benchmarks" / "results"
 
 
@@ -160,9 +172,22 @@ class Oracle:
 # ---------------------------------------------------------
 
 
+def toon_block(value: Any) -> str:
+    try:
+        from toon_format import encode
+    except ImportError:
+        sys.exit('TOON pipelines need the official encoder: pip install "toon-format==1.2.0" (Python 3.10+)')
+    return f"{TOON_PREAMBLE}\n\n```toon\n{encode(value)}\n```"
+
+
 def build_prompt(ds: Dataset, pipeline: str) -> tuple[str, Any]:
     if pipeline == "slimagent":
         ctx = pack(ds.records)
+        return f"{ds.task}\n{ctx.output_instructions()}\n\n{ctx.prompt}", ctx
+    if pipeline == "toon_pointer":
+        # Same identifier handling as SlimAgent, TOON as the format: isolates what the format contributes.
+        working, id_map, id_key = _alias_rows(ds.records, DEFAULT_DROP_KEYS, drop_uuid_ids=True)
+        ctx = RehydrationContext("toon", toon_block(working), id_map, id_key)
         return f"{ds.task}\n{ctx.output_instructions()}\n\n{ctx.prompt}", ctx
     if pipeline == "pretty_json_objects":
         instruction = "Return ONLY a JSON array of the matching records. No extra text."
@@ -171,9 +196,12 @@ def build_prompt(ds: Dataset, pipeline: str) -> tuple[str, Any]:
         instruction = (
             f"Return ONLY a JSON array of the matching records' {ds.key_field} values. No extra text."
         )
-        indent = 2 if pipeline == "pretty_json_ids" else None
-        separators = None if indent else (",", ":")
-        data = json.dumps(ds.records, indent=indent, separators=separators)
+        if pipeline == "toon_ids":
+            data = toon_block(ds.records)
+        else:
+            indent = 2 if pipeline == "pretty_json_ids" else None
+            separators = None if indent else (",", ":")
+            data = json.dumps(ds.records, indent=indent, separators=separators)
     return f"{ds.task}\n{instruction}\n\n{data}", None
 
 
@@ -200,7 +228,7 @@ def _key_of(ds: Dataset, item: Any) -> Any:
 
 
 def predicted_keys(ds: Dataset, pipeline: str, text: str, ctx: Any) -> tuple[set[Any], bool]:
-    if pipeline == "slimagent":
+    if pipeline in POINTER_PIPELINES:
         return {ds.key(r) for r in ctx.rehydrate(text)}, True
     items = _json_array(text)
     if items is None:
@@ -283,7 +311,13 @@ def summarize(rows: list[dict[str, Any]], title: str) -> str:
             )
     if "slimagent" in totals:
         s = totals["slimagent"]
-        for base in ("minified_json_ids", "pretty_json_ids", "pretty_json_objects"):
+        for base in (
+            "toon_pointer",
+            "toon_ids",
+            "minified_json_ids",
+            "pretty_json_ids",
+            "pretty_json_objects",
+        ):
             if base in totals:
                 b = totals[base]
                 change = (s["in"] + s["out"]) / (b["in"] + b["out"]) - 1

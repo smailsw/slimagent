@@ -1,50 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="452" viewBox="0 0 880 452" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Billed tokens as a share of the pretty-JSON pipeline, per model">
-<rect width="880" height="452" rx="12" fill="#ffffff"/>
-<text x="24" y="36" font-size="18" font-weight="600" fill="#191919">Billed tokens per task round, relative to pretty JSON</text>
-<text x="24" y="58" font-size="13" fill="#666666">Input + output + thinking tokens · lower is better · same tasks, same answers checked</text>
-<rect x="24" y="72" width="12" height="12" rx="3" fill="#257de0"/>
-<text x="42" y="82" font-size="12.5" fill="#666666">Pretty JSON in, objects out</text>
-<rect x="243" y="72" width="12" height="12" rx="3" fill="#f47230"/>
-<text x="261" y="82" font-size="12.5" fill="#666666">Minified JSON in, IDs out</text>
-<rect x="448" y="72" width="12" height="12" rx="3" fill="#00b894"/>
-<text x="466" y="82" font-size="12.5" fill="#666666">SlimAgent</text>
-<line x1="190.0" y1="90" x2="190.0" y2="398" stroke="#c2c2c2" stroke-width="1"/>
-<text x="190.0" y="416" font-size="11.5" fill="#666666" text-anchor="middle">0%</text>
-<line x1="346.5" y1="90" x2="346.5" y2="398" stroke="#e7e7e7" stroke-width="1"/>
-<text x="346.5" y="416" font-size="11.5" fill="#666666" text-anchor="middle">25%</text>
-<line x1="503.0" y1="90" x2="503.0" y2="398" stroke="#e7e7e7" stroke-width="1"/>
-<text x="503.0" y="416" font-size="11.5" fill="#666666" text-anchor="middle">50%</text>
-<line x1="659.5" y1="90" x2="659.5" y2="398" stroke="#e7e7e7" stroke-width="1"/>
-<text x="659.5" y="416" font-size="11.5" fill="#666666" text-anchor="middle">75%</text>
-<line x1="816.0" y1="90" x2="816.0" y2="398" stroke="#e7e7e7" stroke-width="1"/>
-<text x="816.0" y="416" font-size="11.5" fill="#666666" text-anchor="middle">100%</text>
-<text x="176" y="127.0" font-size="13.5" font-weight="600" fill="#191919" text-anchor="end">gemini-3.5-flash-lite</text>
-<path d="M191,96 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#257de0"/>
-<text x="824.0" y="108.5" font-size="12" font-weight="400" fill="#666666">100%</text>
-<path d="M191,114 h383.5840622432707 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-383.5840622432707 z" fill="#f47230"/>
-<text x="586.5840622432706" y="126.5" font-size="12" font-weight="400" fill="#666666">62%</text>
-<path d="M191,132 h231.05460783839948 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-231.05460783839948 z" fill="#00b894"/>
-<text x="434.0546078383995" y="144.5" font-size="12" font-weight="700" fill="#191919">38%</text>
-<text x="176" y="205.0" font-size="13.5" font-weight="600" fill="#191919" text-anchor="end">gemini-3.8-flash</text>
-<path d="M191,174 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#257de0"/>
-<text x="824.0" y="186.5" font-size="12" font-weight="400" fill="#666666">100%</text>
-<path d="M191,192 h404.15877250506736 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-404.15877250506736 z" fill="#f47230"/>
-<text x="607.1587725050674" y="204.5" font-size="12" font-weight="400" fill="#666666">65%</text>
-<path d="M191,210 h240.47007273160847 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-240.47007273160847 z" fill="#00b894"/>
-<text x="443.47007273160847" y="222.5" font-size="12" font-weight="700" fill="#191919">39%</text>
-<text x="176" y="283.0" font-size="13.5" font-weight="600" fill="#191919" text-anchor="end">gpt-6-luna</text>
-<path d="M191,252 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#257de0"/>
-<text x="824.0" y="264.5" font-size="12" font-weight="400" fill="#666666">100%</text>
-<path d="M191,270 h394.5226441948332 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-394.5226441948332 z" fill="#f47230"/>
-<text x="597.5226441948332" y="282.5" font-size="12" font-weight="400" fill="#666666">64%</text>
-<path d="M191,288 h233.13036666905583 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-233.13036666905583 z" fill="#00b894"/>
-<text x="436.13036666905583" y="300.5" font-size="12" font-weight="700" fill="#191919">38%</text>
-<text x="176" y="361.0" font-size="13.5" font-weight="600" fill="#191919" text-anchor="end">gpt-6.1-terra</text>
-<path d="M191,330 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#257de0"/>
-<text x="824.0" y="342.5" font-size="12" font-weight="400" fill="#666666">100%</text>
-<path d="M191,348 h395.90454030939503 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-395.90454030939503 z" fill="#f47230"/>
-<text x="598.9045403093951" y="360.5" font-size="12" font-weight="400" fill="#666666">64%</text>
-<path d="M191,366 h232.47610363476292 a4.0,4.0 0 0 1 4.0,4.0 v8.0 a4.0,4.0 0 0 1 -4.0,4.0 h-232.47610363476292 z" fill="#00b894"/>
-<text x="435.4761036347629" y="378.5" font-size="12" font-weight="700" fill="#191919">38%</text>
-<text x="24" y="438" font-size="11.5" fill="#666666">5 filtering tasks × 3 trials per model, real API usage counts, 2026-12-19 · data: benchmarks/results/</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="532" viewBox="0 0 880 532" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Billed tokens as a share of the pretty-JSON pipeline, per model: pretty JSON, minified JSON, TOON and SlimAgent">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs>
+<rect width="880" height="532" rx="14" fill="#f6f1e7"/>
+<text x="28" y="44" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" fill="#1d1b18">Billed tokens per task round, relative to pretty JSON</text>
+<text x="28" y="68" font-size="13" fill="#5f5a52">Input + output + thinking tokens · lower is better · every answer checked against ground truth</text>
+<rect x="28" y="86" width="12" height="12" rx="3" fill="#3255a4"/>
+<text x="46" y="96" font-size="12.5" fill="#5f5a52">Pretty JSON, objects out</text>
+<rect x="227.60000000000002" y="86" width="12" height="12" rx="3" fill="#ff6c2f"/>
+<text x="245.60000000000002" y="96" font-size="12.5" fill="#5f5a52">Minified JSON, IDs out</text>
+<rect x="413.40000000000003" y="86" width="12" height="12" rx="3" fill="#765ba7"/>
+<text x="431.40000000000003" y="96" font-size="12.5" fill="#5f5a52">TOON, IDs out</text>
+<rect x="537.1" y="86" width="12" height="12" rx="3" fill="#00a95c"/>
+<text x="555.1" y="96" font-size="12.5" fill="#5f5a52">SlimAgent</text>
+<line x1="190.0" y1="112" x2="190.0" y2="474" stroke="#b9ad97" stroke-width="1"/>
+<text x="190.0" y="492" font-size="11.5" fill="#5f5a52" text-anchor="middle">0%</text>
+<line x1="346.5" y1="112" x2="346.5" y2="474" stroke="#e2d9c8" stroke-width="1"/>
+<text x="346.5" y="492" font-size="11.5" fill="#5f5a52" text-anchor="middle">25%</text>
+<line x1="503.0" y1="112" x2="503.0" y2="474" stroke="#e2d9c8" stroke-width="1"/>
+<text x="503.0" y="492" font-size="11.5" fill="#5f5a52" text-anchor="middle">50%</text>
+<line x1="659.5" y1="112" x2="659.5" y2="474" stroke="#e2d9c8" stroke-width="1"/>
+<text x="659.5" y="492" font-size="11.5" fill="#5f5a52" text-anchor="middle">75%</text>
+<line x1="816.0" y1="112" x2="816.0" y2="474" stroke="#e2d9c8" stroke-width="1"/>
+<text x="816.0" y="492" font-size="11.5" fill="#5f5a52" text-anchor="middle">100%</text>
+<text x="176" y="156.0" font-size="13.5" font-weight="600" fill="#1d1b18" text-anchor="end">gemini-3.5-flash-lite</text>
+<path d="M191,118 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#3255a4"/>
+<text x="824.0" y="129.5" font-size="12" font-weight="400" fill="#5f5a52">100%</text>
+<path d="M191,135 h383.74540504840604 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-383.74540504840604 z" fill="#ff6c2f"/>
+<text x="586.745405048406" y="146.5" font-size="12" font-weight="400" fill="#5f5a52">62%</text>
+<path d="M191,152 h371.64469466325164 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-371.64469466325164 z" fill="#765ba7"/>
+<text x="574.6446946632516" y="163.5" font-size="12" font-weight="400" fill="#5f5a52">60%</text>
+<path d="M191,169 h231.05460783839948 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-231.05460783839948 z" fill="#00a95c"/>
+<text x="434.0546078383995" y="180.5" font-size="12" font-weight="700" fill="#1d1b18">38%</text>
+<text x="176" y="246.0" font-size="13.5" font-weight="600" fill="#1d1b18" text-anchor="end">gemini-3.8-flash</text>
+<path d="M191,208 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#3255a4"/>
+<text x="824.0" y="219.5" font-size="12" font-weight="400" fill="#5f5a52">100%</text>
+<path d="M191,225 h427.2042802011461 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-427.2042802011461 z" fill="#ff6c2f"/>
+<text x="630.204280201146" y="236.5" font-size="12" font-weight="400" fill="#5f5a52">69%</text>
+<path d="M191,242 h454.5498382255486 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-454.5498382255486 z" fill="#765ba7"/>
+<text x="657.5498382255487" y="253.5" font-size="12" font-weight="400" fill="#5f5a52">73%</text>
+<path d="M191,259 h247.00081082134642 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-247.00081082134642 z" fill="#00a95c"/>
+<text x="450.0008108213464" y="270.5" font-size="12" font-weight="700" fill="#1d1b18">40%</text>
+<text x="176" y="336.0" font-size="13.5" font-weight="600" fill="#1d1b18" text-anchor="end">gpt-6-luna</text>
+<path d="M191,298 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#3255a4"/>
+<text x="824.0" y="309.5" font-size="12" font-weight="400" fill="#5f5a52">100%</text>
+<path d="M191,315 h395.7895545629636 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-395.7895545629636 z" fill="#ff6c2f"/>
+<text x="598.7895545629635" y="326.5" font-size="12" font-weight="400" fill="#5f5a52">64%</text>
+<path d="M191,332 h368.90564684669914 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-368.90564684669914 z" fill="#765ba7"/>
+<text x="571.9056468466991" y="343.5" font-size="12" font-weight="400" fill="#5f5a52">60%</text>
+<path d="M191,349 h233.72294390034014 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-233.72294390034014 z" fill="#00a95c"/>
+<text x="436.72294390034017" y="360.5" font-size="12" font-weight="700" fill="#1d1b18">38%</text>
+<text x="176" y="426.0" font-size="13.5" font-weight="600" fill="#1d1b18" text-anchor="end">gpt-6.1-terra</text>
+<path d="M191,388 h621.0 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-621.0 z" fill="#3255a4"/>
+<text x="824.0" y="399.5" font-size="12" font-weight="400" fill="#5f5a52">100%</text>
+<path d="M191,405 h395.7029541169076 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-395.7029541169076 z" fill="#ff6c2f"/>
+<text x="598.7029541169077" y="416.5" font-size="12" font-weight="400" fill="#5f5a52">64%</text>
+<path d="M191,422 h367.0981772470144 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-367.0981772470144 z" fill="#765ba7"/>
+<text x="570.0981772470144" y="433.5" font-size="12" font-weight="400" fill="#5f5a52">59%</text>
+<path d="M191,439 h232.35669390320552 a4.0,4.0 0 0 1 4.0,4.0 v7.0 a4.0,4.0 0 0 1 -4.0,4.0 h-232.35669390320552 z" fill="#00a95c"/>
+<text x="435.3566939032055" y="450.5" font-size="12" font-weight="700" fill="#1d1b18">38%</text>
+<text x="28" y="516" font-size="11.5" fill="#5f5a52">5 filtering tasks × 3 trials × 4 models · real API usage · TOON: official toon-format 1.2.0, prompted per its guide · data: benchmarks/results/</text>
+<path d="M505.3566939032055,446.5 c-14,-6 -24,-4 -30,2" fill="none" stroke="#5f5a52" stroke-width="1.3" stroke-linecap="round"/><path d="M471.3566939032055,444.5 l6,5 l-1,-7" fill="none" stroke="#5f5a52" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><text x="511.3566939032055" y="450.5" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-style="italic" fill="#1d1b18">most of the gap: no UUIDs sent, replies are row numbers</text>
+<g transform="rotate(-8 808 62)" style="mix-blend-mode:multiply" opacity="0.9"><path id="stamp80862" d="M778,62 a30,30 0 1 1 60,0 a30,30 0 1 1 -60,0" fill="none"/><circle cx="808" cy="62" r="40" fill="none" stroke="#00a95c" stroke-width="2"/><circle cx="808" cy="62" r="22" fill="none" stroke="#00a95c" stroke-width="1"/><text font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="8.6" font-weight="700" fill="#00a95c" dy="3"><textPath href="#stamp80862" textLength="182.5" lengthAdjust="spacing">MEASURED · NOT CLAIMED · </textPath></text><text x="808" y="63" font-family="Georgia, 'Times New Roman', serif" font-size="16.8" font-style="italic" font-weight="700" fill="#00a95c" text-anchor="middle">360</text><text x="808" y="78.0" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="6.8" font-weight="700" letter-spacing="1" fill="#00a95c" text-anchor="middle">API CALLS</text></g>
+<rect width="880" height="532" filter="url(#grain)" opacity="0.16" style="mix-blend-mode:multiply"/>
 </svg>

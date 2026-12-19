@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- TOON baselines in the benchmark, using the official `toon-format` 1.2.0 encoder and the prompt its guide recommends: `toon_ids` (TOON in, keys out) and `toon_pointer` (TOON with SlimAgent's ID stripping and pointer output). All four models were rerun; SlimAgent bills 36–45% fewer tokens than TOON, while TOON's format is denser on flat uniform tables once given pointer IDs (see the methodology).
+- Risograph-style README visuals, generated from the results by `benchmarks/chart.py`.
+
 ## [0.1.0] - 2026-12-19
 
 First public release. Distribution name `slimagent-py`, import name `slimagent`.

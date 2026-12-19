@@ -1,5 +1,6 @@
 """The benchmark harness itself must be trustworthy: datasets, prompts, parsing and scoring."""
 
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -13,6 +14,9 @@ from run import PIPELINES, Oracle, build_prompt, predicted_keys, run_one, score 
 from slimagent import pack  # noqa: E402
 
 DATASETS = build_all(seed=7)
+HAS_TOON = importlib.util.find_spec("toon_format") is not None
+needs_toon = pytest.mark.skipif(not HAS_TOON, reason="toon-format needs Python 3.10+")
+PIPELINE_PARAMS = [pytest.param(p, marks=needs_toon) if p.startswith("toon") else p for p in PIPELINES]
 
 
 def test_datasets_are_deterministic():
@@ -27,7 +31,7 @@ def test_each_dataset_exercises_its_dialect_with_a_nontrivial_answer(ds):
     assert 2 <= len(ds.truth) <= len(ds.records) // 3
 
 
-@pytest.mark.parametrize("pipeline", PIPELINES)
+@pytest.mark.parametrize("pipeline", PIPELINE_PARAMS)
 @pytest.mark.parametrize("ds", DATASETS, ids=lambda d: d.name)
 def test_oracle_scores_perfectly_in_every_pipeline(ds, pipeline):
     row = run_one(Oracle(DATASETS), ds, pipeline, trial=1)
@@ -36,9 +40,25 @@ def test_oracle_scores_perfectly_in_every_pipeline(ds, pipeline):
 
 def test_prompts_share_the_task_and_differ_only_in_format():
     ds = DATASETS[0]
-    prompts = {p: build_prompt(ds, p)[0] for p in PIPELINES}
+    prompts = {p: build_prompt(ds, p)[0] for p in PIPELINES if HAS_TOON or not p.startswith("toon")}
     assert all(p.startswith(ds.task + "\n") for p in prompts.values())
     assert len(prompts["slimagent"]) < len(prompts["minified_json_ids"]) < len(prompts["pretty_json_ids"])
+
+
+@needs_toon
+@pytest.mark.parametrize("ds", DATASETS, ids=lambda d: d.name)
+def test_toon_pipelines_use_the_official_encoder_as_documented(ds):
+    from toon_format import decode
+
+    plain, _ = build_prompt(ds, "toon_ids")
+    pointer, ctx = build_prompt(ds, "toon_pointer")
+    for prompt in (plain, pointer):
+        assert "Data is in TOON format" in prompt and "```toon\n" in prompt
+    body = plain.split("```toon\n", 1)[1].rsplit("\n```", 1)[0]
+    assert decode(body) == ds.records  # lossless: the model sees exactly the dataset
+    # The pointer variant carries SlimAgent's identifier handling: same id_map, same pointer key.
+    reference = pack(ds.records)
+    assert ctx.id_key == reference.id_key and ctx.rehydrate("1") == reference.rehydrate("1")
 
 
 def test_json_replies_with_fences_and_prose_parse():

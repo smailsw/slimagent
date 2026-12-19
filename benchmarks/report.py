@@ -7,7 +7,14 @@ from collections import defaultdict
 from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parent / "results"
-PIPELINES = ("pretty_json_objects", "pretty_json_ids", "minified_json_ids", "slimagent")
+PIPELINES = (
+    "pretty_json_objects",
+    "pretty_json_ids",
+    "minified_json_ids",
+    "toon_ids",
+    "toon_pointer",
+    "slimagent",
+)
 
 
 def main() -> None:
@@ -22,19 +29,23 @@ def main() -> None:
             for k, v in (("billed", billed), ("out", r["output_tokens"]), ("exact", r["exact"]), ("n", 1)):
                 t[k] += v
 
-    print("| Model | Pipeline | Billed tokens | Visible output | Exact match | vs minified | vs pretty |")
-    print("| :--- | :--- | ---: | ---: | ---: | ---: | ---: |")
+    bases = ("toon_ids", "minified_json_ids", "pretty_json_objects")
+    print(
+        "| Model | Pipeline | Billed tokens | Visible output | Exact match "
+        "| vs TOON | vs minified | vs pretty |"
+    )
+    print("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |")
     for model, by_pipe in totals.items():
-        minified = by_pipe.get("minified_json_ids", {}).get("billed")
-        pretty = by_pipe.get("pretty_json_objects", {}).get("billed")
         for p in PIPELINES:
             if p not in by_pipe:
                 continue
             t = by_pipe[p]
-            deltas = [f"{t['billed'] / b - 1:+.1%}" if b else "n/a" for b in (minified, pretty)]
+            deltas = [
+                f"{t['billed'] / by_pipe[b]['billed'] - 1:+.1%}" if b in by_pipe else "n/a" for b in bases
+            ]
             print(
                 f"| {model} | {p} | {t['billed']:,.0f} | {t['out']:,.0f} | "
-                f"{t['exact']:.0f}/{t['n']:.0f} | {deltas[0]} | {deltas[1]} |"
+                f"{t['exact']:.0f}/{t['n']:.0f} | {' | '.join(deltas)} |"
             )
 
 

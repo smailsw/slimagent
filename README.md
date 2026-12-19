@@ -78,23 +78,25 @@ The UUIDs never reached the model, yet they're back in your results. Run it your
 
 ## Benchmarks
 
-Real API token counts, with every answer checked against ground truth. Five filtering tasks, four pipelines, three trials per model:
+Real API token counts, with every answer checked against ground truth. Five filtering tasks, six pipelines, three trials per model, including [TOON](https://github.com/toon-format/toon) through its official encoder:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-dark.svg">
-  <img alt="Billed tokens relative to pretty JSON: SlimAgent uses 38–39% on every model, minified JSON 62–65%" src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-light.svg" width="100%">
+  <img alt="Billed tokens relative to pretty JSON: SlimAgent 38–40% on every model, TOON 59–73%, minified JSON 62–69%" src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-light.svg" width="100%">
 </picture>
 
-| Model | Billed tokens vs minified JSON | vs pretty JSON | Exact matches: SlimAgent | Exact matches: minified JSON |
+| Model | Billed tokens vs TOON | vs minified JSON | vs pretty JSON | Exact matches: SlimAgent · TOON · minified |
 | :--- | ---: | ---: | ---: | ---: |
-| `gemini-3.5-flash-lite` | **−39.3%** | **−62.3%** | 12/15 | 12/15 |
-| `gemini-3.8-flash` | **−40.0%** | **−60.8%** | 15/15 | 15/15 |
-| `gpt-6-luna` | **−40.4%** | **−62.0%** | 15/15 | 14/15 |
-| `gpt-6.1-terra` | **−40.8%** | **−62.1%** | 15/15 | 15/15 |
+| `gemini-3.5-flash-lite` | **−37.3%** | **−39.3%** | **−62.3%** | 12 · 12 · 12 /15 |
+| `gemini-3.8-flash` | **−45.2%** | **−41.7%** | **−59.7%** | 15 · 15 · 15 /15 |
+| `gpt-6-luna` | **−36.2%** | **−40.4%** | **−61.9%** | 15 · 15 · 13 /15 |
+| `gpt-6.1-terra` | **−36.2%** | **−40.8%** | **−62.1%** | 15 · 15 · 15 /15 |
 
-<sub>Billed = input + visible output + thinking tokens, as reported by each provider's API (2026-12-19, low thinking effort). <b>Minified JSON</b> = compact JSON in, a JSON array of keys out (the strong baseline). <b>Pretty JSON</b> = indented JSON in, matching objects out (the common naive pipeline).</sub>
+<sub>Billed = input + visible output + thinking tokens, as reported by each provider's API (2026-12-19, low thinking effort). <b>TOON</b> = `toon-format` 1.2.0 in, prompted the way its guide recommends, a JSON array of keys out. <b>Minified JSON</b> = compact JSON in, a JSON array of keys out. <b>Pretty JSON</b> = indented JSON in, matching objects out (the common naive pipeline).</sub>
 
-**Honest caveats.** On one task (sparse log triage), the smallest model, `gemini-3.5-flash-lite`, got no exact match in *any* pipeline. With SlimAgent it missed 3 of 18 rows (F1 0.909): better than minified JSON (0.758), worse than pretty JSON (0.932–0.971). Small models on sparse data deserve a quick check on your own data. The data is synthetic and the tasks are filters. Every call and raw reply is in [`benchmarks/results/`](https://github.com/smailsw/slimagent/tree/main/benchmarks/results/), and the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation) covers the design and its limits, including a bug the first run caught.
+**Where TOON's format wins.** Most of the gap above comes from what SlimAgent does *around* the format: it never sends UUIDs, and the model answers with row numbers. To separate the two, the benchmark also gives TOON that same treatment (`toon_pointer`). Then TOON's tabular layout is denser than SlimAgent's on flat, uniform rows: users (SlimAgent costs 6–13% more), products (10–14% more) and the service graph (15–38% more). SlimAgent wins on sparse logs (22–28% less) and nested orders (5–7% less), and by 5–10% overall. If your data is one uniform table, TOON plus pointer IDs is a strong choice. Per-task numbers are in the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation).
+
+**Honest caveats.** On sparse log triage, the smallest model (`gemini-3.5-flash-lite`) got no exact match in *any* pipeline. With SlimAgent it missed 3 of 18 rows (F1 0.909): about level with TOON (0.913), better than minified JSON (0.743), worse than pretty JSON (0.922–0.971). Small models on sparse data deserve a quick check on your own data. The data is synthetic and the tasks are filters. Every call and raw reply is in [`benchmarks/results/`](https://github.com/smailsw/slimagent/tree/main/benchmarks/results/), and the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation) covers the design and its limits, including a bug the first run caught.
 
 <details>
 <summary><b>Reproduce in two minutes</b></summary>
@@ -102,13 +104,14 @@ Real API token counts, with every answer checked against ground truth. Five filt
 ```bash
 git clone https://github.com/smailsw/slimagent.git && cd slimagent
 cp .env.example .env                                   # add GEMINI_API_KEY / OPENAI_API_KEY
+pip install "toon-format==1.2.0"                       # official TOON encoder, for the TOON baseline
 python benchmarks/run.py --provider oracle             # free dry run of the whole harness
 python benchmarks/run.py --provider gemini --model gemini-3.5-flash-lite --thinking low
 python benchmarks/report.py                            # cross-model table
 python benchmarks/chart.py                             # regenerate the chart above
 ```
 
-The harness is standard-library only, and its prompts, parsing and scoring are covered by tests (`tests/test_benchmark_harness.py`).
+The harness uses only the standard library, plus the official TOON encoder for the two TOON pipelines (skip them with `--pipelines`). Its prompts, parsing and scoring are covered by tests (`tests/test_benchmark_harness.py`).
 </details>
 
 ## How it works
