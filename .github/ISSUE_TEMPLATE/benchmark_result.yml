@@ -1,0 +1,26 @@
+name: Benchmark result
+description: Share results from a model we haven't tested
+labels: [benchmark]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model
+      placeholder: openai / gpt-6-luna
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Exact command
+      placeholder: python benchmarks/run.py --provider openai --model gpt-6-luna --thinking low --trials 3
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary table
+      description: Paste the Markdown printed by the run (or attach the .jsonl and .md files).
+      render: markdown
+    validations:
+      required: true

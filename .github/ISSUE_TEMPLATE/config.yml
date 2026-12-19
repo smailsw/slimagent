@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/smailsw/slimagent/discussions
+    about: Ask how to use SlimAgent or discuss ideas
+  - name: Security vulnerability
+    url: https://github.com/smailsw/slimagent/security/advisories/new
+    about: Report privately, not in a public issue

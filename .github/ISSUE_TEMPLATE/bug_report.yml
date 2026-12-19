@@ -1,0 +1,31 @@
+name: Bug report
+description: Wrong encoding, failed rehydration, a token regression or a crash
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: An anonymised payload and the `pack()` call. Please include `ctx.dialect` and `ctx.prompt`.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: reply
+    attributes:
+      label: Raw model reply (if rehydration is involved)
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: slimagent-py 0.1.0, Python 3.12, model gemini-3.5-flash-lite
+    validations:
+      required: true

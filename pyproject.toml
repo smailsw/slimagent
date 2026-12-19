@@ -3,23 +3,50 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "slimagent"
+name = "slimagent-py"
 version = "0.1.0"
-description = "Asymmetric, zero-dependency token compression for multi-agent LLM workflows."
+description = "Cut LLM sub-agent token bills ~40% with zero dependencies: compact LLM-native input formats, pointer-ID replies."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = []
+keywords = [
+    "llm", "tokens", "token-compression", "prompt-compression", "multi-agent",
+    "agents", "gemini", "openai", "cost-optimization", "logfmt",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "tiktoken>=0.7"]
+dev = ["pytest>=8", "tiktoken>=0.7", "ruff>=0.8", "mypy>=1.10"]
 
 [project.urls]
 Homepage = "https://github.com/smailsw/slimagent"
+Repository = "https://github.com/smailsw/slimagent"
+Issues = "https://github.com/smailsw/slimagent/issues"
+Changelog = "https://github.com/smailsw/slimagent/blob/main/CHANGELOG.md"
+Benchmarks = "https://github.com/smailsw/slimagent/tree/main/benchmarks"
 
 [tool.setuptools]
 packages = ["slimagent"]
+
+[tool.setuptools.package-data]
+slimagent = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

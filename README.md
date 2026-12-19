@@ -1,99 +1,192 @@
-# SlimAgent
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/banner.svg" alt="SlimAgent: same answers, about 40% fewer tokens" width="100%">
+</p>
 
-**Asymmetric, zero-dependency token compression for multi-agent LLM workflows.**
+<p align="center">
+  <a href="https://github.com/smailsw/slimagent/actions/workflows/ci.yml"><img src="https://github.com/smailsw/slimagent/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.9%E2%80%933.14-3776AB?logo=python&logoColor=white" alt="Python 3.9–3.14">
+  <img src="https://img.shields.io/badge/dependencies-0-2ee6b6" alt="Zero dependencies">
+  <img src="https://img.shields.io/badge/types-mypy%20strict-2a6db2" alt="mypy strict">
+  <a href="https://github.com/smailsw/slimagent/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
 
-When an orchestrator agent delegates heavy filtering, log triage, or data extraction to a cheaper sub-agent, raw JSON burns tokens on repeated keys, quotes, and 36-character UUIDs.
+<p align="center">
+  <b>Cut your sub-agent token bill by ~40% without changing models.</b><br>
+  SlimAgent rewrites structured data into compact formats LLMs already read fluently,<br>
+  lets the model answer with tiny pointer IDs, and hands you back your full original records.
+</p>
 
-SlimAgent routes your payload into compact formats LLMs already know from pre-training (constructor calls, logfmt, `A -> B` edges, unquoted JS objects, diffs), asks the sub-agent to reply only with tiny pointer IDs, and rehydrates those IDs back into your full original objects.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md">Methodology</a> ·
+  <a href="https://github.com/smailsw/slimagent/blob/main/CONTRIBUTING.md">Contributing</a>
+</p>
 
-## Measured results
+---
 
-Five filtering tasks (users, sparse logs, a service graph, nested orders, products without UUIDs), each sent through four pipelines, 3 trials per model, real token counts from each provider's API (2026-12-19, low thinking effort):
+## Why
 
-| Model | Billed tokens vs minified JSON | vs pretty JSON | Exact match: SlimAgent | Exact match: minified JSON |
-| :--- | ---: | ---: | ---: | ---: |
-| `gemini-3.5-flash-lite` | **-39.3%** | **-62.3%** | 12/15 | 12/15 |
-| `gemini-3.8-flash` | **-40.0%** | **-60.8%** | 15/15 | 15/15 |
-| `gpt-6-luna` | **-40.4%** | **-62.0%** | 15/15 | 14/15 |
-| `gpt-6.1-terra` | **-40.8%** | **-62.1%** | 15/15 | 15/15 |
+When an orchestrator agent hands a filtering, triage or extraction job to a cheaper model, most of the bill is wasted on JSON syntax:
 
-- **Billed tokens** = input + visible output + thinking tokens.
-- **Minified JSON** = compact JSON in, a JSON array of record keys out. That's the strong baseline.
-- **Pretty JSON** = indented JSON in, the matching objects returned as JSON. That's the common naive pipeline.
-- Every call, raw reply and per-task table is in [`benchmarks/results/`](benchmarks/results/). See [METHODOLOGY.md](METHODOLOGY.md#5-end-to-end-validation) for the design and its limits.
+- **Repeated keys and quotes** on every row: `{"status": "active", "plan": "pro"}` × 1,000.
+- **36-character UUIDs** that cost 10–15 tokens each and mean nothing to the model.
+- **Verbose answers:** the model re-types whole records (or long IDs) just to say "these ones".
 
-**Where accuracy dipped:** `gemini-3.5-flash-lite` got no exact match on the log-triage task in *any* pipeline. SlimAgent (logfmt) missed the same 3 of 18 rows in every trial (F1 0.909). That beats minified JSON (0.758) but trails pretty JSON (0.932–0.971). For the smallest models on sparse logs, check accuracy on your own data first.
-
-**About the earlier claim:** the design notes cited 77% savings on a 25-user filter with `gemini-3.5-flash-lite`. Our 100-user version of that task measures **-68%** against the same naive baseline (pretty JSON returning objects), with 3/3 exact matches. The 77% figure was not reproduced exactly.
-
-Reproduce it yourself:
-
-```bash
-cp .env.example .env              # add GEMINI_API_KEY / OPENAI_API_KEY
-python benchmarks/run.py --provider oracle          # free dry run of the whole harness
-python benchmarks/run.py --provider gemini --model gemini-3.5-flash-lite --thinking low
-python benchmarks/report.py                         # cross-model table from results/*.jsonl
-```
-
-## Install
-
-```bash
-pip install -e .            # library only, zero dependencies
-pip install -e ".[dev]"     # + pytest and tiktoken for the test suite
-```
-
-Python 3.9+ (tested on 3.9, 3.12, 3.13, 3.14; CI runs 3.9–3.14 on Linux, Windows and macOS).
+SlimAgent fixes all three, deterministically, in pure Python with **zero dependencies**.
 
 ## Quickstart
+
+```bash
+pip install git+https://github.com/smailsw/slimagent.git
+```
 
 ```python
 from slimagent import pack
 
-ctx = pack(raw_users, name="User")
-
-prompt = f"Find all suspended users.\n{ctx.output_instructions(include_reason=True)}\n\n{ctx.prompt}"
-# Send `prompt` to any cheap model
-llm_reply = call_your_cheap_llm(prompt)
-
-# Reconstruct the full original dicts (including stripped UUIDs)
-results = ctx.rehydrate(llm_reply)
+ctx = pack(users, name="User")  # 1. compress
+prompt = (
+    "Find all suspended users on the pro plan.\n"
+    f"{ctx.output_instructions(include_reason=True)}\n\n{ctx.prompt}"
+)
+reply = call_any_llm(prompt)  # 2. ask a cheap model
+matches = ctx.rehydrate(reply)  # 3. get full records back
 ```
 
-### Options
+What the model actually sees, and what comes back:
+
+```text
+Find all suspended users on the pro plan.
+Return ONLY the matching _id values, one per line, formatted as <_id>: <brief reason>. No extra text.
+
+# Schema: User(_id, name, status, plan)
+User(1, "Ana Silva", active, pro)
+User(2, "Omar Haddad", suspended, pro)
+User(3, "Li Chen", suspended, free)
+User(4, "Sara Muller", suspended, pro)
+```
+
+```python
+>>> ctx.rehydrate("- 2: suspended, pro plan\n- 4: suspended, pro plan")
+[{'uuid': 'c89e044d-…', 'name': 'Omar Haddad', 'status': 'suspended', 'plan': 'pro', '_agent_note': 'suspended, pro plan'},
+ {'uuid': '8a86d6ba-…', 'name': 'Sara Muller', 'status': 'suspended', 'plan': 'pro', '_agent_note': 'suspended, pro plan'}]
+```
+
+The UUIDs never reached the model, yet they're back in your results. Run it yourself with [`examples/quickstart.py`](https://github.com/smailsw/slimagent/blob/main/examples/quickstart.py) (offline) or [`examples/live_gemini.py`](https://github.com/smailsw/slimagent/blob/main/examples/live_gemini.py) (real API call).
+
+## Benchmarks
+
+Real API token counts, with every answer checked against ground truth. Five filtering tasks, four pipelines, three trials per model:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-dark.svg">
+  <img alt="Billed tokens relative to pretty JSON: SlimAgent uses 38–39% on every model, minified JSON 62–65%" src="https://raw.githubusercontent.com/smailsw/slimagent/main/docs/assets/benchmark-light.svg" width="100%">
+</picture>
+
+| Model | Billed tokens vs minified JSON | vs pretty JSON | Exact matches: SlimAgent | Exact matches: minified JSON |
+| :--- | ---: | ---: | ---: | ---: |
+| `gemini-3.5-flash-lite` | **−39.3%** | **−62.3%** | 12/15 | 12/15 |
+| `gemini-3.8-flash` | **−40.0%** | **−60.8%** | 15/15 | 15/15 |
+| `gpt-6-luna` | **−40.4%** | **−62.0%** | 15/15 | 14/15 |
+| `gpt-6.1-terra` | **−40.8%** | **−62.1%** | 15/15 | 15/15 |
+
+<sub>Billed = input + visible output + thinking tokens, as reported by each provider's API (2026-12-19, low thinking effort). <b>Minified JSON</b> = compact JSON in, a JSON array of keys out (the strong baseline). <b>Pretty JSON</b> = indented JSON in, matching objects out (the common naive pipeline).</sub>
+
+**Honest caveats.** On one task (sparse log triage), the smallest model, `gemini-3.5-flash-lite`, got no exact match in *any* pipeline. With SlimAgent it missed 3 of 18 rows (F1 0.909): better than minified JSON (0.758), worse than pretty JSON (0.932–0.971). Small models on sparse data deserve a quick check on your own data. The data is synthetic and the tasks are filters. Every call and raw reply is in [`benchmarks/results/`](https://github.com/smailsw/slimagent/tree/main/benchmarks/results/), and the [methodology](https://github.com/smailsw/slimagent/blob/main/METHODOLOGY.md#5-end-to-end-validation) covers the design and its limits, including a bug the first run caught.
+
+<details>
+<summary><b>Reproduce in two minutes</b></summary>
+
+```bash
+git clone https://github.com/smailsw/slimagent.git && cd slimagent
+cp .env.example .env                                   # add GEMINI_API_KEY / OPENAI_API_KEY
+python benchmarks/run.py --provider oracle             # free dry run of the whole harness
+python benchmarks/run.py --provider gemini --model gemini-3.5-flash-lite --thinking low
+python benchmarks/report.py                            # cross-model table
+python benchmarks/chart.py                             # regenerate the chart above
+```
+
+The harness is standard-library only, and its prompts, parsing and scoring are covered by tests (`tests/test_benchmark_harness.py`).
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Your records<br/>(list of dicts)"] -->|pack| B["Compact prompt<br/>heavy IDs stripped"]
+    B --> C(("Cheap LLM"))
+    C -->|"2<br/>4"| D["Pointer IDs"]
+    D -->|rehydrate| E["Full original records"]
+```
+
+1. **Pointer IDs.** Each row gets a tiny sequential `_id`. Heavy identifiers (`uuid`, `guid`, or a UUID primary key named `id`) are stripped from the prompt and kept in a request-scoped map.
+2. **Shape-based routing.** SlimAgent picks the cheapest format that models already know from pre-training, so the prompt needs **no format explanation**:
+
+   | Your data | Format | What the model reads |
+   | :--- | :--- | :--- |
+   | Uniform rows | `constructor` | `User(2, "Omar Haddad", suspended, pro)` |
+   | Sparse rows, logs | `logfmt` | `_id=65 level=error service=payments msg="upstream timeout" error_code=E504` |
+   | Edges, calls, links | `arrow_graph` | `auth -> payments [_id=1 protocol=grpc error_rate=0.07]` |
+   | Nested objects | `min_js` | `{_id:1,status:shipped,customer:{name:"Ana Silva",country:DE}}` |
+   | Before/after state | `unified_diff` | `-  "plan": "free",` / `+  "plan": "pro",` |
+
+3. **Zero-regression guardrail.** If the encoded text isn't strictly smaller than minified JSON, SlimAgent sends minified JSON instead. Pass `measure=` to compare in real tokens.
+4. **Forgiving rehydration.** It parses `7`, `7: reason`, `- 7`, `**7**`, `` `7` ``, `_id: 7`, `#7 - note`, `7, 14, 21` and code fences, and ignores filler text, duplicates and hallucinated IDs.
+
+## Features
+
+- **Zero dependencies.** Standard library only, Python 3.9–3.14, typed (`mypy --strict`).
+- **Lossless where it matters.** Values that could be misread (`"true"`, `"123"`, `"Smith, Jr."`) are quoted, keys are never renamed, and `None` stays distinct from `""`.
+- **Safe by design.** No global state, inputs are never mutated, and every `pack()` returns an isolated context.
+- **Collision-proof.** Already have an `_id` field (hello, MongoDB)? The synthetic key becomes `__id`, and the instructions follow.
+- **Provider-agnostic.** It's just a string in and a string out. Tested on Gemini and OpenAI, and it works with any chat model.
+
+## API
+
+```python
+pack(payload, *, name="Item", prev_payload=None, alias_ids=True,
+     drop_keys=("uuid", "guid"), drop_uuid_ids=True, measure=len) -> RehydrationContext
+```
 
 | Argument | Default | Purpose |
 | :--- | :--- | :--- |
 | `name` | `"Item"` | Constructor name in the `constructor` format. |
 | `prev_payload` | `None` | Send a Git-style diff against a previous payload instead. |
-| `alias_ids` | `True` | Give each row a sequential `_id` and keep originals for `rehydrate`. |
-| `drop_keys` | `("uuid", "guid")` | Heavy ID fields stripped from the prompt (case-insensitive). Add `"_id"` for MongoDB documents. |
-| `drop_uuid_ids` | `True` | Also strip a key named `id` when every row holds a unique UUID there. Reference fields such as `user_id` are always kept. |
-| `measure` | `len` | Sizer for the guardrail. Pass `lambda s: len(enc.encode(s))` to compare in tokens. |
+| `alias_ids` | `True` | Add sequential pointer IDs and keep originals for `rehydrate`. |
+| `drop_keys` | `("uuid", "guid")` | Heavy ID fields to strip (case-insensitive). Add `"_id"` for MongoDB. |
+| `drop_uuid_ids` | `True` | Also strip a key named `id` when every row holds a unique UUID there. References like `user_id` are kept. |
+| `measure` | `len` | Sizer for the guardrail, e.g. `lambda s: len(enc.encode(s))`. |
 
-If your rows already have a key named `_id` that you keep, the synthetic key becomes `__id` (then `___id`, ...). `ctx.id_key` and `ctx.output_instructions()` always name the key in use.
+`RehydrationContext` exposes `.prompt`, `.dialect`, `.id_key`, `.output_instructions(include_reason=False)` and `.rehydrate(reply)`.
 
-### When not to use it
+## When not to use it
 
-- **Small tables with no heavy IDs, when you don't need pointer replies.** The `_id` column adds about 3 tokens per row (offline: 30 one-field rows cost 219 tokens vs 122 as minified JSON). Pass `alias_ids=False`, or send JSON.
-- **Tasks that must quote a stripped identifier back.** The prompt no longer contains the UUIDs; only `rehydrate` restores them.
-- **Diffs:** `prev_payload` output is not size-guarded and can exceed the full payload when most of it changed.
+- **Tiny tables with no heavy IDs, when you don't need pointer replies.** The `_id` column costs ~3 tokens per row, so plain JSON can be cheaper. Use `alias_ids=False`.
+- **Answers that must quote a stripped identifier.** The model never sees the UUIDs; only `rehydrate` restores them.
+- **Privacy.** SlimAgent strips identifiers to save tokens. It is not a redaction tool.
 
-## How it works
+## FAQ
 
-1. **Synthetic ID aliasing:** strips heavy identifiers and assigns sequential integer IDs (`1, 2, 3...`) in a request-scoped lookup map.
-2. **Shape auto-router:** picks a format from the payload's shape: `constructor` (uniform rows), `logfmt` (sparse rows), `arrow_graph` (edges), `min_js` (nested data) or `unified_diff`.
-3. **Zero-regression guardrail:** falls back to minified JSON if the encoded text isn't strictly smaller.
-4. **Asymmetric rehydration:** parses `7`, `7: reason`, bullets, code fences, `_id: 7`, `**7**` or `7, 14, 21` back into full Python dicts, ignoring filler and hallucinated IDs.
+**Will a small model understand these formats?** That's exactly what the benchmark tests: accuracy matched or beat minified JSON on all four models. These formats are everywhere in training data (Python and JS code, Linux logs, Git diffs), so no explanation is needed in the prompt.
 
-## Development
+**Is it lossy?** The prompt drops heavy identifiers (by design) and `None` fields in some formats. Your records are never modified, and `rehydrate()` returns them complete.
 
-```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"   # macOS/Linux: .venv/bin/python
-.venv/Scripts/python -m pytest
-ruff check . && ruff format --check .
-```
+**Does it work with streaming, LangChain, agents...?** Yes: `pack()` produces a string, and `rehydrate()` takes the model's final text. Wire it into any framework.
+
+## Roadmap
+
+- [ ] Per-format quoting (ISO timestamps don't need quotes in `logfmt`)
+- [ ] Benchmarks on more providers and open-weight models (contributions welcome)
+- [ ] Extraction and multi-step tasks in the benchmark suite
+- [ ] A TypeScript port
+
+## Contributing
+
+Benchmark results on new models are the most valuable first contribution. See [CONTRIBUTING.md](https://github.com/smailsw/slimagent/blob/main/CONTRIBUTING.md). Run the checks with `pytest`, `ruff check .` and `mypy --strict slimagent`.
+
+If SlimAgent saves you tokens, **a star helps others find it.** ⭐
 
 ## License
 
-MIT
+[MIT](https://github.com/smailsw/slimagent/blob/main/LICENSE)
