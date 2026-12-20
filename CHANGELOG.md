@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-20
+
 ### Added
 - `rehydrate()` now reports IDs in the reply that were never sent: they are listed in `ctx.rejected` after each call, and `rehydrate(reply, strict=True)` raises `UnknownIDError` (a `ValueError`) instead of skipping them. Default behaviour is unchanged.
 - Ollama provider for the benchmark (`--provider ollama`), for local models with no API key. It sets `num_ctx` explicitly and marks a call invalid, instead of silently truncating, when the prompt or the reply reaches the context limit. Trials run in an interleaved, seeded order after a discarded warm-up call, so Ollama's prompt cache can't flatter repeated prompts. It records prefill, decode and load time per call.
@@ -34,5 +36,6 @@ First public release. Distribution name `slimagent-py`, import name `slimagent`.
 - A reproducible benchmark (`benchmarks/`, standard library only) with results for `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gpt-6-luna` and `gpt-6.1-terra`.
 - 148 tests on Python 3.9-3.14, including an offline `tiktoken` token-regression suite and tests of the benchmark harness itself.
 
+[0.2.1]: https://github.com/smailsw/slimagent/releases/tag/v0.2.1
 [0.2.0]: https://github.com/smailsw/slimagent/releases/tag/v0.2.0
 [0.1.0]: https://github.com/smailsw/slimagent/releases/tag/v0.1.0
