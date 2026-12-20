@@ -175,7 +175,7 @@ pack(payload, *, name=None, prev_payload=None, alias_ids=True,
 | `drop_uuid_ids` | `True` | Also strip a key named `id` when every row holds a unique UUID there. References like `user_id` are kept. |
 | `measure` | `len` | Sizer for the guardrail, e.g. `lambda s: len(enc.encode(s))`. |
 
-`RehydrationContext` exposes `.prompt`, `.dialect`, `.id_key`, `.output_instructions(include_reason=False)` and `.rehydrate(reply)`.
+`RehydrationContext` exposes `.prompt`, `.dialect`, `.id_key`, `.output_instructions(include_reason=False)` and `.rehydrate(reply, strict=False)`. IDs in the reply that were never sent are skipped and listed in `.rejected` after each call; with `strict=True` they raise `UnknownIDError` (a `ValueError`) instead.
 
 ## When not to use it
 

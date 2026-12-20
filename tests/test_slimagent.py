@@ -5,6 +5,7 @@ import pytest
 
 from slimagent import (
     RehydrationContext,
+    UnknownIDError,
     detect_dialect,
     encode_arrow_graph,
     encode_csv,
@@ -309,6 +310,33 @@ def test_rehydrate_messy_outputs(ctx, reply, ids, notes):
 def test_rehydrate_restores_stripped_uuid(ctx):
     [hit] = ctx.rehydrate("1")
     assert hit["uuid"] == str(uuid.UUID(int=1))
+
+
+def test_rehydrate_reports_rejected_ids(ctx):
+    assert ctx.rejected == []
+    results = ctx.rehydrate("999: not real\n7\n0\n999\n7")
+    assert [r["name"] for r in results] == ["user6"]
+    assert ctx.rejected == ["999", "0"]
+
+
+def test_rejected_resets_on_each_call(ctx):
+    ctx.rehydrate("999")
+    ctx.rehydrate("7")
+    assert ctx.rejected == []
+
+
+def test_strict_rehydrate_raises_on_unknown_ids(ctx):
+    with pytest.raises(UnknownIDError) as exc:
+        ctx.rehydrate("7\n999\n21", strict=True)
+    assert exc.value.ids == ["999", "21"]
+    assert isinstance(exc.value, ValueError)
+    assert ctx.rejected == ["999", "21"]
+
+
+def test_strict_rehydrate_accepts_valid_and_repeated_ids(ctx):
+    results = ctx.rehydrate("7\n14\n7", strict=True)
+    assert [r["name"] for r in results] == ["user6", "user13"]
+    assert ctx.rejected == []
 
 
 def test_output_instructions_reference_id_key():

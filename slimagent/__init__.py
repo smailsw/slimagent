@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 __version__ = "0.2.0"
-__all__ = ["pack", "RehydrationContext", "detect_dialect"]
+__all__ = ["pack", "RehydrationContext", "UnknownIDError", "detect_dialect"]
 
 DEFAULT_DROP_KEYS = ("uuid", "guid")
 
@@ -164,6 +164,14 @@ def detect_dialect(payload: Any, prev_payload: Any = None) -> str:
 # ---------------------------------------------------------
 
 
+class UnknownIDError(ValueError):
+    """Raised by ``rehydrate(strict=True)`` when the reply names IDs that were never sent."""
+
+    def __init__(self, ids: list[str]):
+        self.ids = ids
+        super().__init__(f"reply contains unknown IDs: {', '.join(ids)}")
+
+
 class RehydrationContext:
     """Request-scoped state holding the ephemeral short-ID -> original object map."""
 
@@ -172,6 +180,7 @@ class RehydrationContext:
         self.prompt = prompt
         self.id_key = id_key
         self._id_map = id_map
+        self.rejected: list[str] = []
         label = r"(?:_?id|" + re.escape(id_key) + r")"
         self._line_re = re.compile(
             r"^\s*(?:[-*+]\s*)?(?:\*\*|`)?(?:" + label + r"\s*[:=#]?\s*)?#?(\d+)(?:\*\*|`)?"
@@ -198,17 +207,28 @@ class RehydrationContext:
             if match:
                 yield match.group(1), (match.group(2) or None)
 
-    def rehydrate(self, llm_output: str) -> list[dict[str, Any]]:
-        """Maps minimal LLM pointer-ID lines back to shallow copies of the original objects."""
+    def rehydrate(self, llm_output: str, strict: bool = False) -> list[dict[str, Any]]:
+        """Maps minimal LLM pointer-ID lines back to shallow copies of the original objects.
+
+        IDs that were never sent are skipped and listed in ``self.rejected`` (reset on every
+        call); with ``strict=True`` they raise ``UnknownIDError`` instead.
+        """
         results: list[dict[str, Any]] = []
         seen: set[str] = set()
+        rejected: list[str] = []
         for short_id, note in self._parse(llm_output):
-            if short_id in self._id_map and short_id not in seen:
+            if short_id not in self._id_map:
+                if short_id not in rejected:
+                    rejected.append(short_id)
+            elif short_id not in seen:
                 seen.add(short_id)
                 obj = self._id_map[short_id].copy()
                 if note:
                     obj["_agent_note"] = note
                 results.append(obj)
+        self.rejected = rejected
+        if strict and rejected:
+            raise UnknownIDError(rejected)
         return results
 
 
