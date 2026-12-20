@@ -177,6 +177,8 @@ pack(payload, *, name=None, prev_payload=None, alias_ids=True,
 
 `RehydrationContext` exposes `.prompt`, `.dialect`, `.id_key`, `.output_instructions(include_reason=False)` and `.rehydrate(reply, strict=False)`. IDs in the reply that were never sent are skipped and listed in `.rejected` after each call; with `strict=True` they raise `UnknownIDError` (a `ValueError`) instead.
 
+**In production:** use `strict=True` when the next step writes data or takes an action (updates records, sends messages, deletes anything). For read-only steps such as summaries or triage views, the default is fine, but log `ctx.rejected`. A non-empty list there usually means the prompt or the model has drifted.
+
 ## When not to use it
 
 - **Tiny tables with no heavy IDs, when you don't need pointer replies.** The `_id` column costs ~3 tokens per row, so plain JSON can be cheaper. Use `alias_ids=False`.
