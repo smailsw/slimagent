@@ -1,8 +1,8 @@
-"""Render the README visuals from benchmarks/results/*.jsonl.
+"""Render the README visuals from benchmarks/results/*.jsonl and benchmarks/results/filter/*.jsonl.
 
     python benchmarks/chart.py
 
-Writes docs/assets/benchmark-{light,dark}.svg, banner.svg and social-preview.svg. Art direction:
+Writes docs/assets/{filter,benchmark}-{light,dark}.svg, banner.svg and social-preview.svg. Art direction:
 a risograph print (warm paper, a few overprinted inks, grain), so the numbers stay data-driven
 while the frame looks made by hand rather than generated.
 """
@@ -14,6 +14,7 @@ import random
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
+from typing import Any
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,7 +48,7 @@ THEMES = {
     },
 }
 PAPER, INK, INK2 = "#f3ecdf", "#1d1b18", "#5f5a52"
-RISO_BLUE, RISO_PINK, RISO_GREEN = "#3255a4", "#ff48b0", "#00a95c"
+RISO_BLUE, RISO_PINK, RISO_GREEN, RISO_ORANGE = "#3255a4", "#ff48b0", "#00a95c", "#ff6c2f"
 SERIF = "Georgia, 'Times New Roman', serif"
 SANS = "'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif"
 MONO = "Consolas, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace"
@@ -68,6 +69,27 @@ def load() -> dict[str, dict[str, dict[str, float]]]:
             t["exact"] += r["exact"]
             t["n"] += 1
     return totals
+
+
+def load_filter() -> dict[str, dict[str, list[dict[str, Any]]]]:
+    """model -> "filter" or "rows" -> every scored call on a question a filter can answer."""
+    calls: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
+    for path in sorted((RESULTS / "filter").glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            r = json.loads(line)
+            if r["part"] in ("benchmark", "loose", "real") and "skipped" not in r:
+                calls[r["model"]][r["mode"]].append(r)
+            elif r["part"] == "scale" and r["mode"] == "filter" and r["tag"] == 10_000:
+                calls[r["model"]]["10k"].append(r)
+    return calls
+
+
+def tokens(calls: list[dict[str, Any]]) -> float:
+    return mean(r["tin"] + r["tout"] for r in calls if "tin" in r)
+
+
+def exact(calls: list[dict[str, Any]]) -> float:
+    return sum(r["exact"] for r in calls) / len(calls)
 
 
 def shares(totals: dict[str, dict[str, dict[str, float]]]) -> dict[str, dict[str, float]]:
@@ -296,6 +318,55 @@ def render_chart(data: dict[str, dict[str, float]], t: dict[str, object], models
     return "\n".join(out)
 
 
+def render_filter_chart(data: dict[str, dict[str, list[dict[str, Any]]]], t: dict[str, Any]) -> str:
+    width, left, right, top, bar_h, group_gap = 880, 168, 250, 156, 30, 34
+    plot_w, group_h = width - left - right, bar_h * 2 + 4
+    height = top + len(data) * (group_h + group_gap) + 34
+    rows_ink, filter_ink = t["series"][1], t["series"][3]
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" font-family="{SANS}" role="img" '
+        'aria-label="Exact answers per model: writing a filter against reading the rows">',
+        f"<defs>{grain_defs()}</defs>",
+        f'<rect width="{width}" height="{height}" rx="14" fill="{t["surface"]}"/>',
+        f'<text x="28" y="44" font-family="{SERIF}" font-size="25" font-weight="700" fill="{t["ink"]}">'
+        "How often the answer is exactly right</text>",
+        f'<text x="28" y="74" font-size="16.5" fill="{t["ink2"]}">'
+        "Every matching record found, and nothing extra</text>",
+    ]
+    lx = 28
+    for label, color in (("Model writes a filter", filter_ink), ("Model reads the rows", rows_ink)):
+        out.append(f'<rect x="{lx}" y="102" width="15" height="15" rx="3" fill="{color}"/>')
+        out.append(f'<text x="{lx + 22}" y="115" font-size="15.5" fill="{t["ink2"]}">{label}</text>')
+        lx += 206
+    y = top
+    for model, modes in data.items():
+        out.append(
+            f'<text x="{left - 16}" y="{y + group_h / 2 + 6}" font-size="16.5" font-weight="600" '
+            f'fill="{t["ink"]}" text-anchor="end">{escape(model)}</text>'
+        )
+        for mode, color in (("filter", filter_ink), ("rows", rows_ink)):
+            calls, strong = modes[mode], mode == "filter"
+            w = max(6.0, plot_w * exact(calls))
+            out.append(bar(left, y, w, bar_h, color))
+            out.append(
+                f'<text x="{left + w + 10}" y="{y + 21}" font-size="16" fill="{t["ink2"]}">'
+                f'<tspan font-weight="{700 if strong else 600}" fill="{t["ink"]}">'
+                f"{sum(r['exact'] for r in calls)} of {len(calls)}</tspan>"
+                f' <tspan dx="6">{tokens(calls):,.0f} tokens each</tspan></text>'
+            )
+            y += bar_h + 4
+        y += group_gap - 4
+    out += [
+        f'<line x1="{left}" y1="{top - 8}" x2="{left}" y2="{y - group_gap + 8}" stroke="{t["axis"]}"/>',
+        f'<text x="28" y="{height - 22}" font-size="13.5" fill="{t["ink2"]}">'
+        "Made-up and real data, 40 to 3,201 records · local models · data: benchmarks/results/filter/</text>",
+        grain_layer(width, height, t["grain"]),
+        "</svg>",
+    ]
+    return "\n".join(out)
+
+
 # ---------------------------------------------------------
 # Banner and social preview
 # ---------------------------------------------------------
@@ -305,6 +376,15 @@ SPECIMEN = [
     '2c7d5e8b0a13","name":"Omar Haddad",',
     '"status":"suspended","plan":"pro"}',
 ]
+FILTER_LINES = ('r["status"] == "suspended"', 'and r["plan"] == "pro"')
+
+
+def filter_specimen(x: float, y: float, size: float) -> str:
+    return "".join(
+        f'<text x="{x}" y="{y + i * size * 1.4:.1f}" font-family="{MONO}" font-size="{size}" '
+        f'font-weight="700" fill="{INK}">{escape(line)}</text>'
+        for i, line in enumerate(FILTER_LINES)
+    )
 
 
 def render_banner(tagline: str, subline: str) -> str:
@@ -328,28 +408,19 @@ def render_banner(tagline: str, subline: str) -> str:
             wavy_underline(239, 364, 288, RISO_GREEN),
             json_specimen(866, 70, SPECIMEN, 16),
             falling_punctuation(870, 150, 1250, 262, 34, seed=11),
-            f'<text x="866" y="306" font-family="{MONO}" font-size="15" fill="{INK2}">'
-            "_id,name,status,plan</text>",
-            f'<text x="866" y="327" font-family="{MONO}" font-size="17" font-weight="700" fill="{INK}">'
-            "2,Omar Haddad,suspended,pro</text>",
-            wavy_underline(866, 338, 280, RISO_GREEN),
-            f'<text x="866" y="368" font-family="{SANS}" font-size="16.5" fill="{INK2}">'
-            'what the model reads · it answers <tspan font-family="' + MONO + '" fill="' + INK + '">2</tspan>'
-            "</text>",
-            f'<text x="866" y="392" font-family="{SANS}" font-size="16.5" fill="{INK2}">'
-            "you get the full record back</text>",
+            filter_specimen(866, 306, 19),
+            wavy_underline(866, 344, 294, RISO_GREEN),
+            f'<text x="866" y="374" font-family="{SANS}" font-size="16.5" fill="{INK2}">'
+            "all the model has to write</text>",
             grain_layer(w, h, 0.2),
             "</svg>",
         ]
     )
 
 
-def render_social(tagline: str, subline: str, avg: dict[str, float], models: int) -> str:
-    sub1, _, sub2 = subline.partition(". ")
-    sub1 += "."
+def render_social(tagline: str, subline: str, results: dict[str, float], models: int) -> str:
+    head, _, tail = tagline.partition(" with ")
     w, h = 1280, 640
-    colors = THEMES["light"]["series"]
-    labels = {"pretty_json_objects": "Pretty JSON", "minified_json_ids": "Minified", "toon_ids": "TOON"}
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
         f'aria-label="SlimAgent. {escape(tagline)}">',
@@ -357,46 +428,36 @@ def render_social(tagline: str, subline: str, avg: dict[str, float], models: int
         f'<rect width="{w}" height="{h}" fill="{PAPER}"/>',
         f'<text x="-150" y="600" font-family="{SERIF}" font-size="800" fill="url(#ht)" '
         f'opacity="0.85">{{</text>',
-        wordmark(112, 262, 122),
-        f'<text x="118" y="332" font-family="{SANS}" font-size="38" font-weight="600" fill="{INK}">'
-        f"{escape(tagline)}</text>",
-        f'<text x="119" y="376" font-family="{SANS}" font-size="25" fill="{INK2}">{escape(sub1)}</text>',
-        f'<text x="119" y="408" font-family="{SANS}" font-size="25" fill="{INK2}">{escape(sub2)}</text>',
-        json_specimen(120, 462, ['{"uuid":"3f2b9c1e-8a4d…","name":"Omar Haddad","status":"suspended"}'], 17),
-        f'<text x="120" y="500" font-family="{MONO}" font-size="19" font-weight="700" fill="{INK}">'
-        '2,Omar Haddad,suspended<tspan font-family="'
-        + SANS
-        + '" font-weight="400" fill="'
-        + INK2
-        + '" font-size="18" dx="14">what the model reads (CSV)</tspan></text>',
-        f'<text x="119" y="552" font-family="{MONO}" font-size="26" font-weight="700" fill="{INK}">'
+        wordmark(112, 206, 122),
+        f'<text x="118" y="284" font-family="{SANS}" font-size="42" font-weight="600" fill="{INK}">'
+        f"{escape(head)}</text>",
+        f'<text x="118" y="334" font-family="{SANS}" font-size="42" font-weight="600" fill="{INK}">'
+        f"with {escape(tail)}</text>",
+        f'<text x="119" y="382" font-family="{SANS}" font-size="24" fill="{INK2}">{escape(subline)}</text>',
+        filter_specimen(120, 440, 23),
+        f'<text x="119" y="548" font-family="{MONO}" font-size="26" font-weight="700" fill="{INK}">'
         "github.com/smailsw/slimagent</text>",
-        wavy_underline(119, 566, 434, RISO_GREEN),
-        f'<text x="119" y="606" font-family="{MONO}" font-size="22" fill="{INK2}">pip install '
-        "slimagent-py</text>",
-        f'<text x="1030" y="108" font-family="{SERIF}" font-size="28" font-weight="700" fill="{INK}" '
-        'text-anchor="middle">Billed tokens per task</text>',
-        f'<text x="1030" y="138" font-family="{SANS}" font-size="19" fill="{INK2}" text-anchor="middle">'
-        f"relative to pretty JSON · average of {models} models</text>",
-        f'<line x1="836" y1="470" x2="1224" y2="470" stroke="{INK}" stroke-width="1.5"/>',
+        wavy_underline(119, 562, 434, RISO_GREEN),
+        f'<text x="1010" y="108" font-family="{SERIF}" font-size="30" font-weight="700" fill="{INK}" '
+        'text-anchor="middle">Exactly right answers</text>',
+        f'<text x="1010" y="140" font-family="{SANS}" font-size="20" fill="{INK2}" text-anchor="middle">'
+        f"same questions, {models} local models</text>",
     ]
-    max_h = 270
-    for i, ((key, _), color) in enumerate(zip(SERIES, colors)):
-        bh, x = max_h * avg[key], 846 + i * 98
-        strong = key == "slimagent"
+    for i, (mode, label, color) in enumerate(
+        (("rows", "Reads the rows", RISO_ORANGE), ("filter", "Writes a filter", RISO_GREEN))
+    ):
+        bh, x, strong = 280 * results[mode], 860 + i * 180, mode == "filter"
         parts += [
-            f'<rect x="{x}" y="{470 - bh:.1f}" width="72" height="{bh:.1f}" rx="5" fill="{color}"/>',
-            f'<rect x="{x}" y="462" width="72" height="8" fill="{color}"/>',
-            f'<text x="{x + 36}" y="{458 - bh:.1f}" font-family="{SANS}" font-size="{31 if strong else 27}" '
-            f'font-weight="{800 if strong else 600}" fill="{RISO_GREEN if strong else INK}" '
-            'text-anchor="middle">'
-            f"{avg[key]:.0%}</text>",
-            f'<text x="{x + 36}" y="500" font-family="{SANS}" font-size="19" '
-            f'font-weight="{700 if strong else 400}" '
-            f'fill="{INK if strong else INK2}" text-anchor="middle">{labels.get(key, "SlimAgent")}</text>',
+            f'<rect x="{x}" y="{490 - bh:.1f}" width="120" height="{bh:.1f}" rx="5" fill="{color}"/>',
+            f'<rect x="{x}" y="480" width="120" height="10" fill="{color}"/>',
+            f'<text x="{x + 60}" y="{474 - bh:.1f}" font-family="{SANS}" font-size="38" font-weight="700" '
+            f'fill="{RISO_GREEN if strong else INK}" text-anchor="middle">{results[mode]:.0%}</text>',
+            f'<text x="{x + 60}" y="522" font-family="{SANS}" font-size="21" '
+            f'font-weight="{700 if strong else 400}" fill="{INK if strong else INK2}" '
+            f'text-anchor="middle">{label}</text>',
         ]
     parts += [
-        stamp(1166, 574, 46, "MEASURED · NOT CLAIMED", str(models), "MODELS", RISO_GREEN, -10, True),
+        f'<line x1="836" y1="490" x2="1184" y2="490" stroke="{INK}" stroke-width="1.5"/>',
         grain_layer(w, h, 0.2),
         "</svg>",
     ]
@@ -407,24 +468,24 @@ def main() -> None:
     totals = load()
     data = shares(totals)
     calls = int(sum(t["n"] for by in totals.values() for t in by.values()))
-    avg = {p: mean(d[p] for d in data.values()) for p, _ in SERIES}
-    vs_minified = mean(
-        by["slimagent"]["billed"] / by["minified_json_ids"]["billed"] - 1 for by in totals.values()
-    )
-    tagline = f"Same answers. ~{round(-vs_minified * 20) * 5}% fewer tokens."
-    subline = f"Than minified JSON, measured on {len(totals)} models. Zero dependencies, MIT."
+    by_model = load_filter()
+    overall = {mode: mean(exact(modes[mode]) for modes in by_model.values()) for mode in ("filter", "rows")}
+    large = mean(tokens(modes["10k"]) for modes in by_model.values())
+    tagline = f"Search 10,000 records with ~{round(large / 50) * 50} tokens."
+    subline = "The model writes a filter. Python runs it on every record."
 
     OUT.mkdir(parents=True, exist_ok=True)
     files = {
         f"benchmark-{name}.svg": render_chart(data, theme, len(totals), calls)
         for name, theme in THEMES.items()
     }
+    files |= {f"filter-{name}.svg": render_filter_chart(by_model, theme) for name, theme in THEMES.items()}
     files["banner.svg"] = render_banner(tagline, subline)
-    files["social-preview.svg"] = render_social(tagline, subline, avg, len(totals))
+    files["social-preview.svg"] = render_social(tagline, subline, overall, len(by_model))
     for name, svg in files.items():
         (OUT / name).write_text(svg, encoding="utf-8")
         print(f"wrote docs/assets/{name}")
-    print(f"tagline: {tagline} (SlimAgent vs minified, mean over models: {vs_minified:+.1%})")
+    print(f"tagline: {tagline} (exact: filter {overall['filter']:.0%}, rows {overall['rows']:.0%})")
 
 
 if __name__ == "__main__":

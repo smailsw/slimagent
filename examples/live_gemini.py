@@ -1,5 +1,5 @@
 """
-Delegate a filter to a cheap Gemini model with SlimAgent, standard library only.
+Ask a cheap Gemini model about some events with SlimAgent, standard library only.
 
     GEMINI_API_KEY=... python examples/live_gemini.py [model]
 """
@@ -10,7 +10,7 @@ import sys
 import urllib.request
 import uuid
 
-from slimagent import pack
+from slimagent import find
 
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "gemini-3.5-flash-lite"
 
@@ -25,22 +25,19 @@ events = [
     ]
 ]
 
-ctx = pack(events)
-task = "Find every error event and every event slower than 2000 ms."
-prompt = f"{task}\n{ctx.output_instructions()}\n\n{ctx.prompt}"
 
-request = urllib.request.Request(
-    f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
-    data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode(),
-    headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]},
-)
-with urllib.request.urlopen(request) as response:
-    data = json.loads(response.read())
+def ask_gemini(prompt: str) -> str:
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode(),
+        headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+    )
+    with urllib.request.urlopen(request) as response:
+        parts = json.loads(response.read())["candidates"][0]["content"]["parts"]
+    return "".join(part.get("text", "") for part in parts if not part.get("thought"))
 
-reply = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"] if not p.get("thought"))
-usage = data.get("usageMetadata", {})
 
-print(f"prompt tokens: {usage.get('promptTokenCount')}   reply tokens: {usage.get('candidatesTokenCount')}")
-print(f"model replied: {reply.strip()!r}\n")
-for event in ctx.rehydrate(reply):
+found = find(events, "Find every error event and every event slower than 2000 ms.", ask_gemini)
+print(f"{found.mode}: {found.filter}\n")
+for event in found.records:
     print(event)
