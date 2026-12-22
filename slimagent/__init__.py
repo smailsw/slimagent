@@ -1,6 +1,7 @@
 """
-SlimAgent: Asymmetric, zero-dependency token compression for multi-agent LLM workflows.
-Compresses structured input into pre-training-native dialects and rehydrates minimal pointer-ID outputs.
+SlimAgent: ask an LLM about thousands of records without sending them.
+`find` has the model write a filter from the field names and runs it here. When a question needs the
+rows themselves, `pack` compresses them and `rehydrate` turns the model's short IDs back into records.
 """
 
 from __future__ import annotations
@@ -12,8 +13,23 @@ import warnings
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from .filters import Ask, Filter, FilterError, Found, NeedsRowsError, ask, field_card
+
 __version__ = "0.2.1"
-__all__ = ["pack", "RehydrationContext", "UnknownIDError", "detect_dialect"]
+__all__ = [
+    "find",
+    "ask",
+    "Ask",
+    "Found",
+    "Filter",
+    "FilterError",
+    "NeedsRowsError",
+    "field_card",
+    "pack",
+    "RehydrationContext",
+    "UnknownIDError",
+    "detect_dialect",
+]
 
 DEFAULT_DROP_KEYS = ("uuid", "guid")
 
@@ -330,3 +346,58 @@ def pack(
             encoded = min_json
 
     return RehydrationContext(dialect=dialect, prompt=encoded, id_map=id_map, id_key=id_key)
+
+
+def find(
+    records: list[dict[str, Any]],
+    question: str,
+    llm: Callable[[str], str],
+    *,
+    mode: str = "auto",
+    show_values: bool = True,
+    max_rows_chars: int = 200_000,
+) -> Found:
+    """
+    Finds the records that answer a question, without sending them to the model.
+
+    `llm` takes a prompt and returns the reply text. The model sees only field names, types, ranges and
+    a few values, and writes one filter that runs here on every record. A broken filter gets one retry.
+
+    `mode` is "auto" (read the packed rows when no trustworthy filter comes back), "filter" (never read
+    the rows, raise `NeedsRowsError` instead) or "rows" (always read them). `show_values=False` keeps
+    every text value out of the prompt, so it never reads the rows either. The rows step raises
+    `NeedsRowsError` instead of sending a prompt longer than `max_rows_chars`.
+    """
+    if mode not in ("auto", "filter", "rows"):
+        raise ValueError(f"mode must be 'auto', 'filter' or 'rows', not {mode!r}")
+    if mode == "rows" and not show_values:
+        raise ValueError("mode='rows' sends the records, so it cannot be used with show_values=False")
+    query = Ask(records, question, show_values=show_values)
+    if not records:
+        return Found([], "filter")
+
+    reason = None
+    if mode != "rows":
+        prompt = query.prompt
+        for _ in range(2):
+            reply = llm(prompt)
+            try:
+                return query.run(reply, allow_guess=mode == "filter")
+            except FilterError as exc:
+                reason = f"the filter failed twice: {exc}"
+                prompt = query.retry_prompt(reply, exc)
+            except NeedsRowsError as exc:
+                reason = str(exc)
+                break
+        if mode == "filter" or not show_values:
+            raise NeedsRowsError(reason)
+
+    ctx = pack(records)
+    prompt = f"{question}\n{ctx.output_instructions()}\n\n{ctx.prompt}"
+    if len(prompt) > max_rows_chars:
+        raise NeedsRowsError(
+            f"{reason or 'reading the rows'}, but that takes {len(prompt):,} characters "
+            f"and max_rows_chars is {max_rows_chars:,}"
+        )
+    matches = ctx.rehydrate(llm(prompt))
+    return Found(matches, "rows", reason=reason, rejected=ctx.rejected)
