@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 - Filter mode. `find(records, question, llm)` shows the model only field names, types, ranges and a few values. The model writes one filter, a small interpreter runs it on every record (never `eval`), and the full records come back. It falls back to packed rows when the model asks to read them, when the filter fails twice, or when the filter contains a word the model was never shown.
 - `ask()` for callers who make the model call themselves, plus `field_card()`, `Filter`, `FilterError` and `NeedsRowsError`.
@@ -44,6 +46,7 @@ First public release. Distribution name `slimagent-py`, import name `slimagent`.
 - A reproducible benchmark (`benchmarks/`, standard library only) with results for `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gpt-6-luna` and `gpt-6.1-terra`.
 - 148 tests on Python 3.9-3.14, including an offline `tiktoken` token-regression suite and tests of the benchmark harness itself.
 
+[0.3.0]: https://github.com/smailsw/slimagent/releases/tag/v0.3.0
 [0.2.1]: https://github.com/smailsw/slimagent/releases/tag/v0.2.1
 [0.2.0]: https://github.com/smailsw/slimagent/releases/tag/v0.2.0
 [0.1.0]: https://github.com/smailsw/slimagent/releases/tag/v0.1.0
