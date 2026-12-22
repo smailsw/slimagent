@@ -15,7 +15,7 @@ from typing import Any
 
 from .filters import Ask, Filter, FilterError, Found, NeedsRowsError, ask, field_card
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 __all__ = [
     "find",
     "ask",
