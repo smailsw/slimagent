@@ -34,8 +34,9 @@ pip install "toon-format==1.2.0"           # official encoder for the TOON basel
 python benchmarks/run.py --provider oracle # free: checks prompts, parsing and scoring
 python benchmarks/run.py --provider gemini --list-models
 python benchmarks/run.py --provider gemini --model <model> --thinking low --trials 3
+python benchmarks/filterbench.py out.jsonl --models <ollama model>   # filter mode, local
 python benchmarks/report.py                # headline table
-python benchmarks/chart.py                 # regenerates the chart, banner and social-preview SVGs
+python benchmarks/chart.py                 # regenerates the charts, banner and social-preview SVGs
 ```
 
 Each run writes `benchmarks/results/<date>_<provider>_<model>.jsonl` (every call, with its raw reply) and a Markdown summary next to it. **Results from new models are a great first contribution**: open a PR with the `.jsonl` and `.md` files, plus the exact command you ran.

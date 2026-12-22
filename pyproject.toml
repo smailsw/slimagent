@@ -5,15 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "slimagent-py"
 version = "0.2.1"
-description = "Cut LLM sub-agent token bills ~45% with zero dependencies: compact LLM-native input formats, pointer-ID replies."
+description = "Ask an LLM about thousands of records without sending them: the model writes a filter, Python runs it. Zero dependencies."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = []
 keywords = [
-    "llm", "tokens", "token-compression", "prompt-compression", "multi-agent",
-    "agents", "gemini", "openai", "cost-optimization", "logfmt",
+    "llm", "agents", "natural-language-query", "filter", "tokens", "token-optimization",
+    "prompt-compression", "local-llm", "ollama", "structured-data",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

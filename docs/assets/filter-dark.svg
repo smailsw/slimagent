@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="386" viewBox="0 0 880 386" font-family="'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Exact answers per model: writing a filter against reading the rows">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs>
+<rect width="880" height="386" rx="14" fill="#15171c"/>
+<text x="28" y="44" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" fill="#efece6">How often the answer is exactly right</text>
+<text x="28" y="74" font-size="16.5" fill="#a19c93">Every matching record found, and nothing extra</text>
+<rect x="28" y="102" width="15" height="15" rx="3" fill="#22b573"/>
+<text x="50" y="115" font-size="15.5" fill="#a19c93">Model writes a filter</text>
+<rect x="234" y="102" width="15" height="15" rx="3" fill="#e8692f"/>
+<text x="256" y="115" font-size="15.5" fill="#a19c93">Model reads the rows</text>
+<text x="152" y="194.0" font-size="16.5" font-weight="600" fill="#efece6" text-anchor="end">gemma4:12b</text>
+<path d="M168,156 h446.45 a4.0,4.0 0 0 1 4.0,4.0 v22.0 a4.0,4.0 0 0 1 -4.0,4.0 h-446.45 z" fill="#22b573"/>
+<text x="628.45" y="177" font-size="16" fill="#a19c93"><tspan font-weight="700" fill="#efece6">39 of 40</tspan> <tspan dx="6">577 tokens each</tspan></text>
+<path d="M168,190 h273.2 a4.0,4.0 0 0 1 4.0,4.0 v22.0 a4.0,4.0 0 0 1 -4.0,4.0 h-273.2 z" fill="#e8692f"/>
+<text x="455.2" y="211" font-size="16" fill="#a19c93"><tspan font-weight="600" fill="#efece6">24 of 40</tspan> <tspan dx="6">4,342 tokens each</tspan></text>
+<text x="152" y="292.0" font-size="16.5" font-weight="600" fill="#efece6" text-anchor="end">gpt-oss:20b</text>
+<path d="M168,254 h423.35 a4.0,4.0 0 0 1 4.0,4.0 v22.0 a4.0,4.0 0 0 1 -4.0,4.0 h-423.35 z" fill="#22b573"/>
+<text x="605.35" y="275" font-size="16" fill="#a19c93"><tspan font-weight="700" fill="#efece6">37 of 40</tspan> <tspan dx="6">608 tokens each</tspan></text>
+<path d="M168,288 h238.55 a4.0,4.0 0 0 1 4.0,4.0 v22.0 a4.0,4.0 0 0 1 -4.0,4.0 h-238.55 z" fill="#e8692f"/>
+<text x="420.55" y="309" font-size="16" fill="#a19c93"><tspan font-weight="600" fill="#efece6">21 of 40</tspan> <tspan dx="6">4,432 tokens each</tspan></text>
+<line x1="168" y1="148" x2="168" y2="326" stroke="#4a4e57"/>
+<text x="28" y="364" font-size="13.5" fill="#a19c93">Made-up and real data, 40 to 3,201 records · local models · data: benchmarks/results/filter/</text>
+<rect width="880" height="386" filter="url(#grain)" opacity="0.07" style="mix-blend-mode:multiply"/>
+</svg>

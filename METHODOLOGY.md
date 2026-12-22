@@ -155,6 +155,11 @@ Weak spots, in the order they were found:
 
 ### Results (2026-12-19)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-dark.svg">
+  <img alt="Billed tokens relative to pretty JSON: SlimAgent 34-37% on every model, TOON 59-69%, minified JSON 62-71%" src="docs/assets/benchmark-light.svg" width="100%">
+</picture>
+
 Billed tokens (input + output + thinking) for SlimAgent relative to each baseline, and exact matches out of 15 (run 4):
 
 | Model | vs TOON + pointers | vs TOON | vs minified JSON | vs pretty JSON objects | Exact: SlimAgent / TOON + pointers / TOON / minified / pretty |
@@ -204,7 +209,55 @@ All runs are kept so every change is auditable.
 
 ---
 
-## 6. Known costs and open questions
+## 6. Filter mode
+
+`find()` does not send rows. The model gets a field card and writes one boolean expression, which `slimagent/filters.py` runs on every record. `benchmarks/filterbench.py` compares that with sending the same rows through `pack()`.
+
+### Design
+
+- **Questions a filter can answer (40 per model):** the five tasks above and five with looser wording ("locked out", "paying customers"), each on three seeds, plus ten questions on public data from [vega-datasets](https://github.com/vega/vega-datasets) 2.11.0: movies (3,201 records), cars (406) and earthquakes (1,707, nested). The correct answer to each is computed in Python.
+- **Questions that need judgement (10):** for example "Which titles sound like a love story?". The right result is to end up reading the rows.
+- **Scale (9):** three tasks at 100, 1,000 and 10,000 rows.
+- **Scoring:** exact means every matching record and nothing extra. The filter side counts the first reply plus one retry if the filter could not run, and never the fallback to rows.
+- **Settings:** Ollama, temperature 0, `num_ctx` 32768, replies capped at 6,000 tokens, `gpt-oss` at low thinking and other models with thinking off.
+- **The two sides differ on real data.** The filter runs on the full dataset. The rows side gets a 60-row sample that holds up to 12 correct rows, because the full data does not fit. That makes the rows side easier, not harder.
+
+### Results (2026-12-22)
+
+Consumer GPU, `gemma4:12b` and `gpt-oss:20b`, every raw reply in `benchmarks/results/filter/2026-12-22_ollama.jsonl`. Each cell is filter · rows, and "too big" means the packed rows did not fit.
+
+| model | benchmark | looser wording | real data | all | tokens per question |
+|---|---|---|---|---|---|
+| gemma4:12b | 15/15 · 12/15 | 15/15 · 7/15 | 9/10 · 5/10 | 39/40 · 24/40 | 577 · 4342 |
+| gpt-oss:20b | 15/15 · 11/15 | 12/15 · 6/15 | 10/10 · 4/10 | 37/40 · 21/40 | 608 · 4432 |
+
+Judgement questions, where the right move is to read the rows:
+
+| model | sent to rows | caught as a guess | sent by mistake | retried | rows calls that failed |
+|---|---|---|---|---|---|
+| gemma4:12b | 10/10 | 0 | 1/40 | 0 | 0 |
+| gpt-oss:20b | 9/10 | 2 | 0/40 | 2 | 0 |
+
+| model | rows in the data | filter exact | filter tokens | rows exact | rows tokens |
+|---|---|---|---|---|---|
+| gemma4:12b | 100 | 3/3 | 517 | 2/3 | 5111 |
+| gemma4:12b | 1,000 | 3/3 | 520 | too big | - |
+| gemma4:12b | 10,000 | 3/3 | 523 | too big | - |
+| gpt-oss:20b | 100 | 3/3 | 548 | 1/3 | 7451 |
+| gpt-oss:20b | 1,000 | 3/3 | 555 | too big | - |
+| gpt-oss:20b | 10,000 | 3/3 | 547 | too big | - |
+
+An earlier prototype ran on six models on a Colab L4 GPU, with the same questions and nearly the same prompt. Only its summary was kept (`benchmarks/results/filter/2026-12-22_colab_l4_prototype.md`): filters were exact on 40, 37, 35, 33, 27 and 26 of 40 for `gemma4:12b`, `gpt-oss:20b`, `granite4.1:8b`, `qwen3.5:9b`, `llama3.1:8b` and `granite4:3b`. Its rows scores for the four smaller models are very low and have not been checked for cut-off replies, so they are not quoted elsewhere.
+
+### Limits of this evidence
+
+- Local models only, one GPU, one run at temperature 0. No cloud model has been measured in filter mode.
+- The questions were written by the project. Real questions are messier.
+- The guess check compares words in the filter with the question and the field card. A guess made only of known values (`Major Genre == "Horror"` for "titles that would frighten a child") passes it.
+
+---
+
+## 7. Known costs and open questions
 
 - **Aliasing overhead:** the `_id` column costs ~3 tokens per row. With no heavy IDs *and* no need for pointer output, raw minified JSON is cheaper (offline: 30 single-key rows, 122 vs 219 tokens). Use `alias_ids=False` there.
 - **Flat dicts** (depth 1) still route to `minified_json`, although `min_js` would be strictly shorter (no key quotes). Kept to match the agreed routing table.

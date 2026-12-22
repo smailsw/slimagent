@@ -4,6 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+- Filter mode. `find(records, question, llm)` shows the model only field names, types, ranges and a few values. The model writes one filter, a small interpreter runs it on every record (never `eval`), and the full records come back. It falls back to packed rows when the model asks to read them, when the filter fails twice, or when the filter contains a word the model was never shown.
+- `ask()` for callers who make the model call themselves, plus `field_card()`, `Filter`, `FilterError` and `NeedsRowsError`.
+- `benchmarks/filterbench.py` and a Colab notebook that compare filters with reading rows, on made-up and real data and up to 10,000 rows.
+
+### Changed
+- The README, images and roadmap now lead with filter mode. `pack()` and `rehydrate()` are unchanged.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added

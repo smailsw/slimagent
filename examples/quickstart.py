@@ -1,29 +1,30 @@
 """Offline tour of SlimAgent: no API key needed.  Run: python examples/quickstart.py"""
 
-import json
 import uuid
 
-from slimagent import pack
+import slimagent
 
 users = [
     {"uuid": str(uuid.uuid4()), "name": "Ana Silva", "status": "active", "plan": "pro"},
     {"uuid": str(uuid.uuid4()), "name": "Omar Haddad", "status": "suspended", "plan": "pro"},
     {"uuid": str(uuid.uuid4()), "name": "Li Chen", "status": "suspended", "plan": "free"},
-    {"uuid": str(uuid.uuid4()), "name": "Sara Muller", "status": "suspended", "plan": "pro"},
+    {"uuid": str(uuid.uuid4()), "name": "Yuki Sato", "status": "active", "plan": "free"},
 ]
 
-ctx = pack(users)
-task = "Find all suspended users on the pro plan."
-prompt = f"{task}\n{ctx.output_instructions(include_reason=True)}\n\n{ctx.prompt}"
 
-print("── Prompt sent to the sub-agent ──────────────────────")
-print(prompt)
-pretty = json.dumps(users, indent=2)
-print(f"\nformat: {ctx.dialect}   {len(ctx.prompt)} chars vs {len(pretty)} as pretty JSON")
+def fake_model(prompt: str) -> str:
+    """Stands in for a real model: prints what it was sent and gives a canned reply."""
+    print(prompt, end="\n\n")
+    if "You cannot see" not in prompt:
+        reply = "4"
+    elif "suspended" in prompt.splitlines()[0]:
+        reply = 'r["status"] == "suspended" and r["plan"] == "pro"'
+    else:
+        reply = "READ"
+    print(f"--- model replies: {reply}\n")
+    return reply
 
-# What a cheap model typically answers (messy formatting is fine):
-llm_reply = "Here are the matches:\n- 2: suspended, pro plan\n- 4: suspended, pro plan"
 
-print("\n── Rehydrated records ────────────────────────────────")
-for record in ctx.rehydrate(llm_reply):
-    print(record)
+for question in ("Which suspended users are on the pro plan?", "Who has a Japanese first name?"):
+    found = slimagent.find(users, question, fake_model)
+    print(f"--- found by {found.mode}: {found.records}\n")
